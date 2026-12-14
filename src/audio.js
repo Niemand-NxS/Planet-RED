@@ -1,0 +1,63 @@
+// Komplett synthetisiertes Audio
+let ctx, master, wind, windF, noiseBuf, hum, humG;
+export function initAudio() {
+  if (ctx) { ctx.resume(); return; }
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination);
+  noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < d.length; i++) { last = (last + (Math.random() * 2 - 1) * 0.12) * 0.985; d[i] = last + (Math.random() * 2 - 1) * 0.08; }
+  const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  windF = ctx.createBiquadFilter(); windF.type = 'bandpass'; windF.frequency.value = 350; windF.Q.value = 0.6;
+  wind = ctx.createGain(); wind.gain.value = 0.2;
+  src.connect(windF).connect(wind).connect(master); src.start();
+  hum = ctx.createOscillator(); hum.type = 'triangle'; hum.frequency.value = 110;
+  humG = ctx.createGain(); humG.gain.value = 0; hum.connect(humG).connect(master); hum.start();
+  scheduleDrone(40);
+}
+function env(node, vol, a, d) {
+  const g = ctx.createGain(), t = ctx.currentTime;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+  node.connect(g).connect(master); node.start(t); node.stop(t + a + d + 0.05);
+}
+function burst(freq, vol, dur, type = 'lowpass') {
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq;
+  const g = ctx.createGain(), t = ctx.currentTime;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 2); s.stop(t + dur);
+}
+function tone(type, f0, f1, vol, a, d) {
+  const o = ctx.createOscillator(); o.type = type;
+  o.frequency.setValueAtTime(f0, ctx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(f1, ctx.currentTime + a + d);
+  env(o, vol, a, d);
+}
+export const sfx = {
+  step(run) { if (ctx) burst(500 + Math.random() * 300, run ? 0.5 : 0.3, 0.14); },
+  land() { if (ctx) burst(260, 0.9, 0.25); },
+  shot(p) { if (!ctx) return; tone('sawtooth', 620 - p * 300, 70, 0.14 + p * 0.2, 0.004, 0.16 + p * 0.35); tone('sine', 190, 45, 0.3 + p * 0.4, 0.004, 0.2 + p * 0.4); burst(3200, 0.25 + p * 0.3, 0.09 + p * 0.15, 'highpass'); },
+  impact(v) { if (ctx) { burst(900, 0.6 * v, 0.3); tone('sine', 120, 40, 0.25 * v, 0.004, 0.25); } },
+  vent() { if (ctx) burst(2500, 0.35, 1.1, 'bandpass'); },
+  empty() { if (ctx) tone('square', 160, 120, 0.06, 0.002, 0.07); },
+  read() { if (ctx) { tone('sine', 520, 520, 0.08, 0.01, 0.15); setTimeout(() => tone('sine', 780, 780, 0.06, 0.01, 0.25), 90); } },
+};
+function scheduleDrone(sec) {
+  setTimeout(() => {
+    if (ctx.state === 'running') {
+      const root = [55, 61.7, 73.4][Math.floor(Math.random() * 3)];
+      [1, 1.5, 2.378].forEach((m) => tone('sine', root * m * 2, root * m * 2.01, 0.035, 7, 11));
+    }
+    scheduleDrone(70 + Math.random() * 110);
+  }, sec * 1000);
+}
+export function updateAudio(t, altitude, charge) {
+  if (!ctx) return;
+  const gust = 0.5 + 0.5 * Math.sin(t * 0.13) * Math.sin(t * 0.31 + 1);
+  wind.gain.setTargetAtTime(0.1 + gust * 0.22 + Math.min(altitude / 300, 0.2), ctx.currentTime, 0.4);
+  windF.frequency.setTargetAtTime(240 + gust * 380, ctx.currentTime, 0.5);
+  humG.gain.setTargetAtTime(charge > 0 ? 0.015 + charge * 0.06 : 0, ctx.currentTime, 0.05);
+  hum.frequency.setTargetAtTime(110 + charge * 330, ctx.currentTime, 0.05);
+}
