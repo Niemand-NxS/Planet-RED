@@ -25,11 +25,14 @@ button:hover{background:rgba(238,227,211,.1)}
 #info{font-size:11px;color:#d8ccba;display:flex;justify-content:space-between;margin-top:3px}
 #gun{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));width:min(210px,40vw);font-size:11px;letter-spacing:.08em}
 .bar{height:5px;background:rgba(0,0,0,.4);margin:4px 0}.bar i{display:block;height:100%;width:0;background:#d9974f;transition:width .12s}
-.bar.h{height:2px}.bar.h i{background:#c4503a}
+.bar.v i{background:#b9563c}.bar.h{height:2px}.bar.h i{background:#c4503a}
 .touch #gun{bottom:auto;top:calc(52px + env(safe-area-inset-top))}
 #banner{position:absolute;top:22%;width:100%;text-align:center;opacity:0;transition:opacity 1.2s}#banner.on{opacity:1}
 #bTitle{font-size:clamp(22px,4vw,34px);font-weight:300;letter-spacing:.3em;text-transform:uppercase}#bSub{font-size:12px;letter-spacing:.2em}
 #prompt{position:absolute;left:50%;top:60%;transform:translateX(-50%);pointer-events:auto;background:rgba(20,12,9,.7)}
+#prompt i{position:absolute;left:0;bottom:0;height:3px;background:#d9974f;width:0}
+#toast{position:absolute;width:100%;text-align:center;top:68%;opacity:0;transition:opacity .4s;font-size:13px}
+#vign{position:absolute;inset:0;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,transparent 45%,rgba(120,20,8,.85));z-index:-1}
 #log{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,90vw);max-height:86vh;overflow:auto;background:rgba(24,16,12,.96);border-left:3px solid #a4502a;padding:22px 24px;z-index:3}
 #log h2{font-size:13px;letter-spacing:.2em;color:#c98f63;margin-bottom:10px}#log p{margin-bottom:9px}#log small{color:#a2968a}
 .tb{position:absolute;pointer-events:auto;border-radius:50%;background:rgba(20,12,9,.4);touch-action:none;display:none;padding:0;font-size:12px}
@@ -45,9 +48,10 @@ button:hover{background:rgba(238,227,211,.1)}
 <div id="hud" hidden>
   <div id="cross"></div>
   <div id="comp"><div id="strip"></div><div id="info"><span id="clock"></span><span id="dist"></span></div></div>
-  <div id="gun">SOLARKERN<div class="bar"><i id="energy"></i></div><div class="bar h"><i id="heat"></i></div><span id="state"></span></div>
+  <div id="gun">VITALWERT<div class="bar v"><i id="hp"></i></div>SOLARKERN<div class="bar"><i id="energy"></i></div><div class="bar h"><i id="heat"></i></div><span id="state"></span></div>
   <div id="banner"><div id="bTitle"></div><div id="bSub"></div></div>
-  <button id="prompt" hidden>Bordlog lesen (E)</button>
+  <button id="prompt" hidden><span id="pLabel"></span><i id="pBar"></i></button>
+  <div id="toast"></div><div id="vign"></div>
   <button class="tb" id="bFire">Feuer</button><button class="tb" id="bFocus">Fokus</button><button class="tb" id="bJump">Sprung</button><button class="tb" id="bPause">II</button>
 </div>
 <div id="stick"><i></i></div>

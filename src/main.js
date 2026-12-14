@@ -6,6 +6,7 @@ import { buildSite } from './site.js';
 import { height, weights, REGIONS } from './regions.js';
 import { clamp, lerp } from './noise.js';
 import { initAudio, updateAudio, sfx } from './audio.js';
+import { Ecosystem } from './creatures.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -27,12 +28,52 @@ world.near = (x, z) => baseNear(x, z).concat(site.colliders);
 
 // ---------- Speichern ----------
 const KEY = 'planet-red-save-1';
-const fresh = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0.33, day: 1, energy: 55, dist: 0, seen: [0], log: false });
-function load() { try { return { ...fresh(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return fresh(); } }
+const fresh = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0.33, day: 1, energy: 55, dist: 0, seen: [0], log: false,
+  hp: 100, inv: {}, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0 } });
+function load() { try { const f = fresh(), s = { ...f, ...JSON.parse(localStorage.getItem(KEY)) }; s.stats = { ...f.stats, ...s.stats }; return s; } catch { return fresh(); } }
 let save = load();
 let quality = (() => { try { return localStorage.getItem('planet-red-q'); } catch { return null; } })() || (touch ? 'mittel' : 'hoch');
 
 const p = { pos: new THREE.Vector3(), vy: 0, vx: 0, vz: 0, ground: true, yaw: 0, pitch: 0, stepAcc: 0 };
+export const ITEMS = { gewebe: 'Gewebe', fluessigkeit: 'Flüssigkeitsorgan', panzer: 'Panzerplatte', kristall: 'Energiekristall', druese: 'Drüse' };
+const G = { get save() { return save; }, get stats() { return save.stats; }, get up() { return save.up; }, scene, camera, world, sky, weapon, p, ITEMS, sfx,
+  hurt, grounded: () => p.ground, banner: (a, b) => showBanner(a, b), toast, interactions: [] };
+const eco = new Ecosystem(scene, G);
+G.eco = eco;
+G.dust = (x, y, z, n, s) => weapon.burstAt(new THREE.Vector3(x, y, z), n, s);
+weapon.onHit = (pos, s) => { if (s.seen.has('hit') && !s.lance) return 0; for (const c of eco.list) if (!s.seen.has(c) && c.test(pos)) { s.seen.add(c); return eco.hit(pos, s.power); } return 0; };
+
+let toastT = 0, hurtT = 0;
+function toast(text) { $('toast').textContent = text; $('toast').style.opacity = 1; toastT = 3; }
+function hurt(dmg, fx, fz) {
+  if (!running) return;
+  save.hp -= dmg * (1 - (save.up.suit || 0) * 0.18); hurtT = 0.7; sfx.hurt();
+  if (fx !== undefined) { const d = Math.hypot(p.pos.x - fx, p.pos.z - fz) || 1; p.vx += ((p.pos.x - fx) / d) * 6; p.vz += ((p.pos.z - fz) / d) * 6; }
+  if (save.hp <= 0) die();
+}
+function die() {
+  save.stats.deaths++; G.onDeath?.();
+  for (const k in save.inv) save.inv[k] = Math.floor(save.inv[k] * 0.6);
+  const s = G.respawn?.() || { x: 0, z: 6, label: 'an der Kapsel' };
+  p.pos.set(s.x, height(s.x, s.z), s.z); p.vx = p.vz = p.vy = 0; save.hp = 70; eco.clear(); persist();
+  showBanner('Zusammengebrochen', 'Du erwachst ' + s.label);
+}
+
+// Extraktion: Kadaver verwerten
+G.interactions.push(() => {
+  const c = eco.nearestCorpse(p.pos.x, p.pos.z);
+  if (!c) return null;
+  return { label: c.S.name + ' extrahieren', hold: 1.8 / (1 + (save.up.extract || 0) * 0.7), run() {
+    const got = [];
+    for (const [k, v] of Object.entries(c.S.loot)) {
+      let n = v * (c.elite ? 2 : 1) + (save.up.extract || 0);
+      n = Math.min(n, G.space ? G.space() : 99);
+      if (n > 0) { save.inv[k] = (save.inv[k] || 0) + n; got.push(n + '× ' + ITEMS[k]); }
+    }
+    if (c.elite && !c.S.boss) save.inv.kristall = (save.inv.kristall || 0) + 1;
+    c.extracted = true; save.stats.harvested++; sfx.gather(); toast(got.join(' · ') || 'Rucksack voll'); persist();
+  } };
+});
 function apply(s) {
   p.pos.set(s.x, height(s.x, s.z), s.z); p.yaw = s.yaw; p.pitch = s.pitch; p.vx = p.vz = p.vy = 0;
   weapon.energy = s.energy;
@@ -92,9 +133,9 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'Space') { jumpQueued = true; e.preventDefault(); }
   if (e.code === 'KeyR') weapon.vent();
-  if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyE' && !e.repeat) interact(true);
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyE') interact(false); });
 addEventListener('mousemove', (e) => { if (running && !touch && (document.pointerLockElement || e.buttons & 1)) turn(e.movementX, e.movementY, 0.0022); });
 $('c').addEventListener('mousedown', (e) => {
   if (!running || touch) return;
@@ -137,16 +178,29 @@ hold('bFire', () => { fireHeld = true; fireQueued = true; }, () => (fireHeld = f
 hold('bFocus', () => (focusHeld = true), () => (focusHeld = false));
 hold('bJump', () => (jumpQueued = true));
 $('bPause').onclick = pause;
-$('prompt').onclick = () => interact();
+hold('prompt', () => interact(true), () => interact(false));
 
-// ---------- Kapsel ----------
-const nearPod = () => Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 5.5;
-function interact() {
+// ---------- Interaktion ----------
+G.interactions.push(() => Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 5.5 ? { label: 'Bordlog lesen', run() { sfx.read(); $('log').hidden = false; save.log = true; persist(); } } : null);
+let current = null, holding = null, holdT = 0;
+const findAction = () => { for (const f of G.interactions) { const a = f(); if (a) return a; } return null; };
+function interact(down) {
+  if (!down) { holding = null; return; }
   if (!$('log').hidden) { $('log').hidden = true; return; }
-  if (!nearPod()) return;
-  sfx.read(); $('log').hidden = false; save.log = true; persist();
+  const a = findAction();
+  if (!a) return;
+  if (a.hold) { holding = a; holdT = 0; } else a.run();
 }
 $('log').onclick = () => ($('log').hidden = true);
+function updateAction(dt) {
+  current = findAction();
+  if (holding) {
+    if (!current || current.label !== holding.label) holding = null;
+    else if ((holdT += dt) >= holding.hold) { current.run(); holding = null; }
+  }
+  $('prompt').hidden = !current || !$('log').hidden;
+  if (current) { $('pLabel').textContent = current.label + (touch ? '' : current.hold ? ' (E halten)' : ' (E)'); $('pBar').style.width = holding ? (holdT / holding.hold) * 100 + '%' : '0'; }
+}
 
 // ---------- Spieler ----------
 function movePlayer(dt) {
@@ -221,9 +275,9 @@ function hud(dt) {
   }
   if ((hudTimer -= dt) > 0) return;
   hudTimer = 0.12;
-  $('energy').style.width = weapon.energy + '%';
+  $('energy').style.width = (weapon.energy / weapon.max) * 100 + '%';
   $('heat').style.width = weapon.heat * 100 + '%';
-  $('state').textContent = weapon.venting > 0 ? 'Entlüften …' : sunVal > 0.05 ? (weapon.energy >= 99.5 ? 'Voll geladen' : 'Lädt in der Sonne') : sky.sunDir.y > 0.02 ? 'Im Schatten' : 'Nacht – nur Speicher';
+  $('state').textContent = weapon.venting > 0 ? 'Entlüften …' : sunVal > 0.05 ? (weapon.energy >= weapon.max - 0.5 ? 'Voll geladen' : 'Lädt in der Sonne') : sky.sunDir.y > 0.02 ? 'Im Schatten' : 'Nacht – nur Speicher';
   const m = Math.floor(save.time * 1440);
   $('clock').textContent = `Tag ${save.day} · ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   const w = weights(p.pos.x, p.pos.z);
@@ -236,7 +290,8 @@ function hud(dt) {
   }
   const d = Math.hypot(p.pos.x, p.pos.z + 8);
   $('dist').textContent = d > 30 ? `Kapsel ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}` : '';
-  $('prompt').hidden = !nearPod() || !$('log').hidden;
+  $('hp').style.width = Math.max(0, save.hp) + '%';
+  G.hud?.();
   $('stats').textContent = `Tag ${save.day} · ${(save.dist / 1000).toFixed(2)} km gelaufen · ${save.seen.length}/${REGIONS.length} Regionen`;
 }
 
@@ -260,8 +315,16 @@ function frame(now) {
     weapon.charge = chargeT;
     if (!focusHeld && (fireQueued || fireHeld)) weapon.fire(camera, 0);
     fireQueued = false;
+    const run = move > 7;
+    eco.update(dt, p.pos, sky.sunDir.y < -0.03, fireQueued || weapon.cool > 0.1 ? 90 : run ? 34 : 0, G.storm);
+    G.update?.(dt, sunVal);
+    updateAction(dt);
+    if (save.hp < 100 && (G.canHeal?.() ?? true)) save.hp = Math.min(100, save.hp + dt * 0.5);
     if ((saveT += dt) > 8) { saveT = 0; persist(); }
   }
+  if ((toastT -= dt) < 0) $('toast').style.opacity = 0;
+  hurtT = Math.max(0, hurtT - dt);
+  $('vign').style.opacity = Math.max(hurtT, save.hp < 30 ? 0.35 : 0);
   camera.position.set(p.pos.x, p.pos.y + 1.7 + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 : 0), p.pos.z);
   camera.rotation.set(p.pitch + weapon.kick * 0.012, p.yaw, 0);
   const fov = 74 - chargeT * 10 + (move > 7.5 ? 6 : 0);
@@ -283,5 +346,5 @@ function frame(now) {
 requestAnimationFrame(frame);
 if (save.dist > 5) $('start').textContent = 'Fortsetzen';
 
-window.__pr = { p, save, world, weapon, renderer, start, get fps() { return fps; }, get sun() { return sunVal; },
+window.__pr = { G, eco, p, get save() { return save; }, world, weapon, renderer, start, get fps() { return fps; }, get sun() { return sunVal; },
   tp(x, z, yaw = 0, time) { p.pos.set(x, height(x, z), z); p.yaw = yaw; if (time !== undefined) save.time = time; } };

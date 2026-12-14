@@ -10,6 +10,7 @@ export class Weapon {
   constructor(renderer, scene) {
     this.world3 = scene;
     this.energy = 55; this.heat = 0; this.charge = 0; this.cool = 0; this.venting = 0;
+    this.max = 100; this.rate = 1; this.mode = 'puls';
     this.kick = 0; this.sway = new THREE.Vector2(); this.open = 0; this.bob = 0;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.01, 10);
@@ -91,8 +92,8 @@ export class Weapon {
   vent() { if (this.venting <= 0 && this.heat > 0.15) { this.venting = 1.5; this.charge = 0; sfx.vent(); } }
   fire(cam, power) {
     if (this.venting > 0 || this.cool > 0) return false;
-    const cost = 4 + power * 26;
-    if (this.energy < cost) { sfx.empty(); this.cool = 0.25; return false; }
+    const cost = (4 + power * 26) * (this.mode === 'streu' ? 2.2 : this.mode === 'lanze' ? 1.6 : 1);
+    if (this.energy < cost - 0.01) { sfx.empty(); this.cool = 0.25; return false; }
     this.energy -= cost;
     this.heat += 0.1 + power * 0.4;
     this.cool = 0.17 + power * 0.5;
@@ -101,13 +102,18 @@ export class Weapon {
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
     const start = new THREE.Vector3(0.14, -0.1, -0.8).applyQuaternion(cam.quaternion).add(cam.position);
     const aim = cam.position.clone().addScaledVector(dir, 90).sub(start).normalize();
-    const size = 0.07 + power * 0.22;
-    const mesh = new THREE.Mesh(this.shotGeo, this.shotMat);
-    mesh.position.copy(start);
-    mesh.scale.set(size, size, size * 7);
-    mesh.lookAt(start.clone().add(aim));
-    this.world3.add(mesh);
-    this.shots.push({ mesh, vel: aim.multiplyScalar(150 - power * 50), life: 2.5, power });
+    const n = this.mode === 'streu' ? 6 : 1, lance = this.mode === 'lanze';
+    for (let i = 0; i < n; i++) {
+      const v = aim.clone();
+      if (n > 1) v.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.09)).normalize();
+      const size = (0.07 + power * 0.22) * (n > 1 ? 0.6 : lance ? 0.7 : 1);
+      const mesh = new THREE.Mesh(this.shotGeo, this.shotMat);
+      mesh.position.copy(start);
+      mesh.scale.set(size, size, size * (lance ? 30 : 7));
+      mesh.lookAt(start.clone().add(v));
+      this.world3.add(mesh);
+      this.shots.push({ mesh, vel: v.multiplyScalar(lance ? 260 : 150 - power * 50), life: n > 1 ? 0.45 : 2.5, power: n > 1 ? power * 0.4 : power, lance, seen: new Set() });
+    }
     if (this.heat >= 1) { this.heat = 1; this.vent(); }
     return true;
   }
@@ -123,11 +129,13 @@ export class Weapon {
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const s = this.shots[i], p = s.mesh.position;
       s.life -= dt;
-      const cols = world.near(p.x, p.z), steps = Math.ceil(s.vel.length() * dt / 0.6);
+      const cols = world.near(p.x, p.z), steps = Math.ceil(s.vel.length() * dt / 0.45);
       let hit = false;
       for (let k = 0; k < steps && !hit; k++) {
         p.addScaledVector(s.vel, dt / steps);
-        hit = p.y < height(p.x, p.z) || cols.some((c) => p.y < c.top && (p.x - c.x) ** 2 + (p.z - c.z) ** 2 < c.r * c.r);
+        const got = this.onHit?.(p, s);
+        if (got) { this.burstAt(p, 14, 5); sfx.hit(got > 1); if (!s.lance) hit = true; }
+        hit = hit || p.y < height(p.x, p.z) || cols.some((c) => p.y < c.top && (p.x - c.x) ** 2 + (p.z - c.z) ** 2 < c.r * c.r);
       }
       if (hit) { this.burstAt(p, 24 + s.power * 80, 6 + s.power * 10); sfx.impact(clamp(1 - p.distanceTo(this.lastCam) / 120) * (0.5 + s.power)); }
       if (hit || s.life <= 0) { this.world3.remove(s.mesh); this.shots.splice(i, 1); } else lit = s;
@@ -146,8 +154,8 @@ export class Weapon {
   update(dt, t, cam, world, sun, move, look, sky) {
     this.lastCam = cam.position;
     this.cool -= dt;
-    this.charging = sun > 0.05 && this.energy < 100;
-    this.energy = clamp(this.energy + sun * 2.4 * dt, 0, 100);
+    this.charging = sun > 0.05 && this.energy < this.max;
+    this.energy = clamp(this.energy + sun * 2.4 * this.rate * dt, 0, this.max);
     this.heat = Math.max(0, this.heat - dt * (this.venting > 0 ? 0.7 : 0.1));
     this.venting -= dt;
     this.updateShots(dt, world);
@@ -167,7 +175,7 @@ export class Weapon {
       -0.6 + this.kick * 0.045);
     this.gun.rotation.set(this.kick * 0.09 + v * 0.35 + this.sway.y - run * 0.12, this.sway.x * 1.6 + 0.04 + run * 0.35, -v * 0.6 + this.sway.x);
     this.vanes.forEach((p) => { p.rotation.z = p.userData.s * lerp(-1.25, 0.12, Math.max(this.open, v)); });
-    const e = this.energy / 100;
+    const e = this.energy / this.max;
     this.coreMat.emissiveIntensity = 0.1 + e * 1.3 + this.charge * 2.2 + (this.charging ? Math.sin(t * 5) * 0.2 : 0);
     this.core.scale.setScalar(0.75 + e * 0.25 + this.charge * 0.25);
     this.rings[0].rotation.set(t * (0.5 + this.charge * 9), t * 0.3, 0);
