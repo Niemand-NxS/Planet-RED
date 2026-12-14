@@ -86,9 +86,15 @@ export class Weapon {
         p.addScaledVector(s.vel, dt / steps);
         const got = this.onHit?.(p, s);
         if (got) { this.burstAt(p, 14, 5); sfx.hit(got > 1); if (!s.lance) hit = true; }
-        hit = hit || p.y < height(p.x, p.z) || cols.some((c) => p.y < c.top && (p.x - c.x) ** 2 + (p.z - c.z) ** 2 < c.r * c.r);
+        if (!hit && this.onObject?.(p, s)) { hit = !s.lance; continue; }
+        hit = hit || p.y < height(p.x, p.z) || false;
+        if (!hit) {
+          // Hindernis getroffen: das zugehörige Objekt nimmt Schaden
+          const c = cols.find((c) => p.y < c.top && (p.x - c.x) ** 2 + (p.z - c.z) ** 2 < c.r * c.r);
+          if (c) { hit = true; if (c.id) this.onObject?.(p, s, c.id); }
+        }
       }
-      if (hit) { this.burstAt(p, 24 + s.power * 80, 6 + s.power * 10); sfx.impact(clamp(1 - p.distanceTo(this.lastCam) / 120) * (0.5 + s.power)); }
+      if (hit) { if (!s.solidHit && p.y < height(p.x, p.z) + 0.3) this.onGround?.(p, s.power); else this.burstAt(p, 14 + s.power * 40, 6 + s.power * 8); sfx.impact(clamp(1 - p.distanceTo(this.lastCam) / 120) * (0.5 + s.power)); }
       if (hit || s.life <= 0) { this.world3.remove(s.mesh); this.shots.splice(i, 1); } else lit = s;
     }
     if (lit) { this.light.position.copy(lit.mesh.position); this.light.intensity = 40 + lit.power * 160; }

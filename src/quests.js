@@ -71,6 +71,7 @@ export function createQuests(G, pod) {
         ...(t ? [{ name: 'Hauptziel', info: 'Wieder anzeigen', action: 'Verfolgen', run: () => { s().track = null; } }] : []),
         ...STEPS.map((st) => ({ name: (st.done() ? '✓ ' : st === cur ? '➤ ' : '○ ') + st.name, info: st === cur ? st.hint() : '' }))] },
       { head: 'Außerdem', rows: [
+        ...(s().log ? [{ name: 'Bordlog der Kapsel', info: 'Noch einmal lesen', action: 'Öffnen', run: () => { G.panel.close(); G.readLog(); } }] : []),
         { name: 'Meteoriten', info: 'Einschläge bringen Kristalle und Schrott. Folge dem Stern auf dem Kompass, bevor sie erkalten.' },
         { name: 'Artefakte', info: 'Zehn fremde Steine. Jeder stärkt Akku, Rucksack oder Lauftempo dauerhaft.' },
         { name: 'Außenposten', info: 'Zuchtbeet für Nahrung, Geschütz, Schlafmodul, Lager. Sonnenminen legst du mit G.' },

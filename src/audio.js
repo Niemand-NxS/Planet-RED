@@ -46,6 +46,9 @@ export const sfx = {
   creature(size, death, vol = 0.8) { if (!ctx || vol < 0.03) return; const f = 320 / (0.5 + size); tone('sawtooth', f * (death ? 1.6 : 1), f * (death ? 0.35 : 0.8), 0.09 * vol, 0.03, death ? 0.9 : 0.4); burst(f * 4, 0.25 * vol, 0.3, 'bandpass'); },
   hurt() { if (ctx) { tone('sine', 150, 55, 0.4, 0.004, 0.3); burst(700, 0.6, 0.2); } },
   gather() { if (ctx) { burst(1400, 0.3, 0.2, 'bandpass'); tone('sine', 660, 880, 0.07, 0.01, 0.2); } },
+  shatter(crystal, size) { if (!ctx) return; const v = Math.min(1, 0.4 + size * 0.2);
+    if (crystal) { burst(5200, 0.5 * v, 0.35, 'highpass'); for (let i = 0; i < 5; i++) setTimeout(() => tone('sine', 1800 + Math.random() * 2600, 1200, 0.05 * v, 0.002, 0.18), i * 35); }
+    else { burst(650, 1.1 * v, 0.5); burst(2200, 0.3 * v, 0.25, 'bandpass'); tone('sine', 90, 35, 0.3 * v, 0.004, 0.4); } },
   read() { if (ctx) { tone('sine', 520, 520, 0.08, 0.01, 0.15); setTimeout(() => tone('sine', 780, 780, 0.06, 0.01, 0.25), 90); } },
 };
 function scheduleDrone(sec) {

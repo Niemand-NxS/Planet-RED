@@ -85,7 +85,7 @@ function displace(g, amp, freq, seed) {
   return g;
 }
 function makeProps() {
-  const rock = displace(new THREE.IcosahedronGeometry(1, 3).toNonIndexed(), 1.2, 1.6, 4);
+  const rock = displace(new THREE.IcosahedronGeometry(1, 3), 1.2, 1.6, 4);
   const crystal = new THREE.LatheGeometry([[0, -0.3], [0.34, 0], [0.3, 2.1], [0, 3]].map((a) => new THREE.Vector2(...a)), 6).toNonIndexed();
   crystal.computeVertexNormals();
   const trunk = new THREE.CylinderGeometry(0.42, 0.75, 6, 11, 8);
@@ -117,6 +117,9 @@ export class World {
     this.radius = 11;
     this.queue = [];
     this.last = '';
+    this.broken = new Set();
+    this.damage = new Map();
+    this.targets = new Map();
   }
   wanted(px, pz) {
     const cx = Math.floor(px / CHUNK), cz = Math.floor(pz / CHUNK), list = [];
@@ -142,7 +145,7 @@ export class World {
   remove(k, c) {
     this.scene.remove(c.group);
     c.group.children.forEach((m) => (m.isInstancedMesh ? m.dispose() : m.geometry.dispose()));
-    this.chunks.delete(k); this.colliders.delete(k);
+    this.chunks.delete(k); this.colliders.delete(k); this.targets.delete(k);
   }
   build({ key, cx, cz, lod }) {
     const old = this.chunks.get(key);
@@ -156,11 +159,23 @@ export class World {
     this.chunks.set(key, { group, lod });
   }
   scatter(cx, cz, lod, group, key) {
-    const lists = {}, cols = [];
+    const lists = {}, cols = [], targets = [];
     const q = new THREE.Quaternion(), e = new THREE.Euler(), tint = new THREE.Color();
+    let serial = 0, lastId = '';
     const add = (type, x, y, z, sx, sy, sz, rx, ry, rz, c) => {
       q.setFromEuler(e.set(rx, ry, rz));
-      (lists[type] ||= []).push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz)), c });
+      const list = (lists[type] ||= []), id = (lastId = key + ':' + serial++);
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz));
+      if (this.broken.has(id)) { list.push({ m: new THREE.Matrix4().makeScale(0, 0, 0), c }); return; }
+      list.push({ m, c });
+      // Trefferpunkte für Geschosse
+      const t = { id, type, idx: list.length - 1, x, y, z, size: Math.max(sx, sz), pts: null };
+      if (type === 'rock') Object.assign(t, { r: sx * 1.05, h: sy * 1.1, y: y - sy * 0.4, hp: sx < 0.5 ? 1 : sx < 1.5 ? 3 : sx < 3 ? 7 : 16, tint: c?.getHex() });
+      else if (type === 'crystal') Object.assign(t, { r: sx * 0.5 + 0.3, h: sy * 3, hp: sx < 1.3 ? 1 : sx < 3 ? 3 : 6, tint: 0xd5e4ea });
+      else if (type === 'trunk') Object.assign(t, { r: sx * 0.75, h: sy * 6, hp: 3 + sx * 2, tint: 0x8f775f });
+      else if (type === 'pillar') Object.assign(t, { r: sx * 0.95, h: sy * 6.5, hp: 4 + sx * 3, tint: 0x3a3438 });
+      else Object.assign(t, { r: sx * 0.6, h: sy * 4, hp: 5, tint: 0xcdbfa5, pts: Array.from({ length: 9 }, (_, i) => new THREE.Vector3(Math.cos(i * 0.283) * 5, Math.sin(i * 0.283) * 5, 0).applyMatrix4(m)) });
+      targets.push(t);
     };
     for (let i = 0; i < 46; i++) {
       const r = (s) => hash(cx * 97 + i, cz * 89 - i, 100 + s);
@@ -177,7 +192,7 @@ export class World {
           add('crystal', x + (k ? Math.cos(k * 2.3) * s * 0.5 : 0), y, z + (k ? Math.sin(k * 2.3) * s * 0.5 : 0), ss, ss * (0.8 + r(20 + k)), ss,
             (r(30 + k) - 0.5) * 0.9, a + k, (r(40 + k) - 0.5) * 0.9);
         }
-        if (big) cols.push({ x, z, r: s * 0.55, top: y + s * 3 });
+        if (big) cols.push({ x, z, r: s * 0.55, top: y + s * 3, id: key + ':' + (serial - 6) });
       } else if (reg === 5 && r(6) < 0.45) {
         if (r(8) > 0.9) {
           const s = 1 + r(7) * 1.8;
@@ -186,12 +201,12 @@ export class World {
         } else {
           const s = big ? 2.2 + r(7) * 1.5 : 0.6 + r(7);
           add('trunk', x, y - 0.5 * s, z, s, s, s, (r(9) - 0.5) * 0.3, a, (r(11) - 0.5) * 0.3);
-          cols.push({ x, z, r: 0.65 * s, top: y + 7 * s });
+          cols.push({ x, z, r: 0.65 * s, top: y + 7 * s, id: lastId });
         }
       } else if (reg === 3 && r(6) < 0.14) {
         const s = 0.8 + r(7) * 1.6;
         add('pillar', x, y - r(8) * 3 * s, z, s, s * (0.5 + r(9)), s, (r(10) - 0.5) * 0.25, a, (r(11) - 0.5) * 0.25);
-        cols.push({ x, z, r: s * 0.85, top: y + 6 * s });
+        cols.push({ x, z, r: s * 0.85, top: y + 6 * s, id: lastId });
       } else {
         if (reg === 0 && r(6) > 0.3) continue;
         if (reg === 4 && r(6) > 0.2) continue;
@@ -199,7 +214,7 @@ export class World {
         const sy = s * (0.45 + r(8) * 0.6);
         tint.setHex(ROCK_TINT[reg]).multiplyScalar(0.8 + r(9) * 0.4);
         add('rock', x, y + sy * 0.15, z, s, sy, s * (0.7 + r(10) * 0.6), (r(11) - 0.5) * 0.4, a, (r(12) - 0.5) * 0.4, tint.clone());
-        if (s > 0.8) cols.push({ x, z, r: s * 0.85, top: y + sy * 0.9 });
+        if (s > 0.8) cols.push({ x, z, r: s * 0.85, top: y + sy * 0.9, id: lastId });
       }
     }
     for (const type in lists) {
@@ -208,8 +223,33 @@ export class World {
       im.castShadow = lod >= 32; im.receiveShadow = true;
       im.computeBoundingSphere();
       group.add(im);
+      (group.userData.byType ||= {})[type] = im;
     }
-    this.colliders.set(key, cols);
+    this.colliders.set(key, cols.filter((c) => !this.broken.has(c.id)));
+    this.targets.set(key, targets);
+  }
+  // Geschoss trifft ein Objekt: beschädigen, ggf. zerbrechen
+  shoot(p, power, only) {
+    const cx = Math.floor(p.x / CHUNK), cz = Math.floor(p.z / CHUNK);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const key = cx + i + ',' + (cz + j);
+      for (const t of this.targets.get(key) || []) {
+        if (this.broken.has(t.id) || (only && t.id !== only)) continue;
+        const hit = only ? true : t.pts ? t.pts.some((q) => q.distanceToSquared(p) < t.r * t.r)
+          : p.y > t.y - 0.2 && p.y < t.y + t.h && (p.x - t.x) ** 2 + (p.z - t.z) ** 2 < t.r * t.r;
+        if (!hit) continue;
+        const dmg = (this.damage.get(t.id) || 0) + 1 + power * 7;
+        this.damage.set(t.id, dmg);
+        if (dmg < t.hp) return { t, broken: false };
+        this.broken.add(t.id);
+        const im = this.chunks.get(key)?.group.userData.byType[t.type];
+        if (im) { im.setMatrixAt(t.idx, new THREE.Matrix4().makeScale(0, 0, 0)); im.instanceMatrix.needsUpdate = true; }
+        const cols = this.colliders.get(key), at = cols.findIndex((c) => c.id === t.id);
+        if (at >= 0) cols.splice(at, 1);
+        return { t, broken: true };
+      }
+    }
+    return null;
   }
   near(x, z) {
     const out = [], cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);

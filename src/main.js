@@ -13,6 +13,7 @@ import { createWeather } from './weather.js';
 import { createBase } from './base.js';
 import { createPlaces } from './places.js';
 import { createComms } from './comms.js';
+import { createEffects } from './effects.js';
 import { createQuests } from './quests.js';
 import { createActivities, relicBonus } from './activities.js';
 import { createRecords, encode, decode } from './records.js';
@@ -105,13 +106,33 @@ G.upgrades = createUpgrades(G);
 G.comms = createComms(G);
 G.interactions.push(() => G.safeCave() ? { label: sky.sunDir.y < 0.1 ? 'Bis zum Morgen schlafen' : 'Bis zum Abend rasten', hold: 1, run: () => { G.sleep(); persist(); } } : null);
 G.records = createRecords(G);
+G.pixelHeight = () => renderer.domElement.height;
+const effects = createEffects(scene, G);
+weapon.onGround = (pos, power) => {
+  effects.ground(pos, power);
+  const d = pos.distanceTo(camera.position);
+  if (d < 12 && power > 0.3) G.shake((1 - d / 12) * power * 0.6);
+};
+weapon.onObject = (pos, s, id) => {
+  const r = world.shoot(pos, s.power, id);
+  if (!r) return false;
+  const { t, broken } = r;
+  s.solidHit = true;
+  effects.solid(pos, t.tint ?? 0x9a7050, s.power, broken && t, t.type, t.size);
+  if (broken) {
+    sfx.shatter(t.type === 'crystal', t.size);
+    // große Kristalle hinterlassen manchmal etwas Brauchbares
+    if (t.type === 'crystal' && t.size > 2.5 && G.space() > 0) { save.inv.kristall = (save.inv.kristall || 0) + 1; toast('1× Energiekristall'); }
+  }
+  return true;
+};
 let shakeT = 0;
 G.shake = (v) => (shakeT = Math.max(shakeT, v));
 G.activities = createActivities(scene, G);
 G.quests = createQuests(G, { x: 0, z: -8 });
 const holster = () => { if (!running) return; weapon.holstered = !weapon.holstered; chargeT = 0; toast(weapon.holstered ? 'Waffe weggepackt · schneller unterwegs' : 'Waffe gezogen'); };
 G.onContact = () => G.records.contact();
-G.interactions.push(() => Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5 || G.base.near('werkbank', p.pos.x, p.pos.z, 3.5) ? { label: 'Werkbank benutzen', run: () => G.upgrades.open() } : null);
+G.interactions.push(() => (save.log && Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5) || G.base.near('werkbank', p.pos.x, p.pos.z, 3.5) ? { label: 'Werkbank benutzen', run: () => G.upgrades.open() } : null);
 G.interactions.push(() => G.base.near('lager', p.pos.x, p.pos.z, 4) ? { label: 'Schlafen', hold: 1, run: () => { G.sleep(); persist(); } } : null);
 function apply(s) {
   p.pos.set(s.x, height(s.x, s.z), s.z); p.yaw = s.yaw; p.pitch = s.pitch; p.vx = p.vz = p.vy = 0;
@@ -241,10 +262,16 @@ $('bHolster').onclick = holster;
 $('quest').onclick = () => running && G.quests.open();
 addEventListener('wheel', holster, { passive: true });
 $('bBag').onclick = () => running && G.openBag();
-hold('prompt', () => interact(true), () => interact(false));
+let tapped = false;
+hold('prompt', () => { const a = findAction(); if (a && !a.hold) tapped = true; else interact(true); }, () => {
+  interact(false);
+  if (tapped) { tapped = false; setTimeout(() => interact(true), 60); }
+});
 
 // ---------- Interaktion ----------
-G.interactions.push(() => Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 5.5 ? { label: 'Bordlog lesen', run() { sfx.read(); $('log').hidden = false; save.log = true; persist(); } } : null);
+let logAt = 0;
+G.readLog = () => { sfx.read(); $('log').hidden = false; logAt = performance.now(); save.log = true; persist(); };
+G.interactions.push(() => !save.log && Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5 ? { label: 'Bordlog lesen', run: G.readLog } : null);
 let current = null, holding = null, holdT = 0;
 const findAction = () => { for (const f of G.interactions) { const a = f(); if (a) return a; } return null; };
 function interact(down) {
@@ -254,7 +281,8 @@ function interact(down) {
   if (!a) return;
   if (a.hold) { holding = a; holdT = 0; } else a.run();
 }
-$('log').onclick = () => ($('log').hidden = true);
+// Schutz, damit der öffnende Fingertipp das Log nicht sofort wieder schließt
+$('log').onclick = () => { if (performance.now() - logAt > 500) $('log').hidden = true; };
 function updateAction(dt) {
   current = findAction();
   if (holding) {
@@ -383,7 +411,7 @@ function hud(dt) {
 let last = performance.now(), elapsed = 0, saveT = 0, chargeT = 0, fps = 60;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min((now - last) / 1000, 0.05); last = now; elapsed += dt;
+  const dt = Math.max(0, Math.min((now - last) / 1000, 0.05)); last = now; elapsed += dt;
   fps = lerp(fps, 1 / Math.max(dt, 1e-3), 0.05);
   let move = 0;
   if (running) {
@@ -435,6 +463,7 @@ function frame(now) {
   sky.sun.intensity *= G.weather.kind === 'sturm' ? 1 - G.weather.power * 0.75 : 1;
   if ((sunTimer -= dt) < 0) { sunTimer = 0.2; sunVal = G.places.indoors() ? 0 : sunExposure() * (G.weather?.sun ?? 1); }
   if (G.places.indoors()) { sky.hemi.intensity *= 0.3; sky.sun.intensity *= 0.3; }
+  effects.update(running ? dt : 0, sky);
   weapon.update(running ? dt : 0, elapsed, camera, world, sunVal, move, look, sky);
   look.x = look.y = 0;
   updateAudio(elapsed, p.pos.y, chargeT);
