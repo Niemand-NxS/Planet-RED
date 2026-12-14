@@ -25,7 +25,7 @@ button:hover{background:rgba(238,227,211,.1)}
 #info{font-size:11px;color:#d8ccba;display:flex;justify-content:space-between;margin-top:3px}
 #gun{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));width:min(210px,40vw);font-size:11px;letter-spacing:.08em}
 .bar{height:5px;background:rgba(0,0,0,.4);margin:4px 0}.bar i{display:block;height:100%;width:0;background:#d9974f;transition:width .12s}
-.bar.v i{background:#b9563c}.bar.h{height:2px}.bar.h i{background:#c4503a}
+.bar.v i{background:#b9563c}.bar.h2 i{background:#a89366}.bar.w i{background:#8fa3a8}#temp{margin:2px 0 6px}.bar.h{height:2px}.bar.h i{background:#c4503a}
 .touch #gun{bottom:auto;top:calc(52px + env(safe-area-inset-top))}
 #banner{position:absolute;top:22%;width:100%;text-align:center;opacity:0;transition:opacity 1.2s}#banner.on{opacity:1}
 #bTitle{font-size:clamp(22px,4vw,34px);font-weight:300;letter-spacing:.3em;text-transform:uppercase}#bSub{font-size:12px;letter-spacing:.2em}
@@ -33,6 +33,13 @@ button:hover{background:rgba(238,227,211,.1)}
 #prompt i{position:absolute;left:0;bottom:0;height:3px;background:#d9974f;width:0}
 #toast{position:absolute;width:100%;text-align:center;top:68%;opacity:0;transition:opacity .4s;font-size:13px}
 #vign{position:absolute;inset:0;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,transparent 45%,rgba(120,20,8,.85));z-index:-1}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
+#panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,94vw);max-height:88vh;display:flex;flex-direction:column;background:rgba(24,16,12,.97);border-left:3px solid #a4502a;z-index:4}
+#panel header{display:flex;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid rgba(238,227,211,.15)}#panel h2{font-weight:400;font-size:16px;letter-spacing:.2em;text-transform:uppercase;flex:1}
+#pNote{font-size:12px;color:#c98f63}#pClose{padding:5px 12px;font-size:12px}#pBody{overflow:auto;padding:6px 18px 16px}
+#pBody h3{font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#c98f63;margin:14px 0 4px}
+.item{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(238,227,211,.08)}.item div{flex:1}.item b{font-weight:500;display:block}.item small{color:#a2968a}
+.item button{padding:6px 12px;font-size:12px}button:disabled{opacity:.3;cursor:default}
 #log{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,90vw);max-height:86vh;overflow:auto;background:rgba(24,16,12,.96);border-left:3px solid #a4502a;padding:22px 24px;z-index:3}
 #log h2{font-size:13px;letter-spacing:.2em;color:#c98f63;margin-bottom:10px}#log p{margin-bottom:9px}#log small{color:#a2968a}
 .tb{position:absolute;pointer-events:auto;border-radius:50%;background:rgba(20,12,9,.4);touch-action:none;display:none;padding:0;font-size:12px}
@@ -40,6 +47,7 @@ button:hover{background:rgba(238,227,211,.1)}
 #bFire{right:calc(22px + env(safe-area-inset-right));bottom:74px;width:80px;height:80px}
 #bFocus{right:calc(116px + env(safe-area-inset-right));bottom:34px;width:62px;height:62px}
 #bJump{right:calc(26px + env(safe-area-inset-right));bottom:170px;width:56px;height:56px}
+#bBag{right:58px;top:calc(10px + env(safe-area-inset-top));width:54px;height:36px;border-radius:18px}
 #bPause{right:12px;top:calc(10px + env(safe-area-inset-top));width:36px;height:36px}
 #stick{position:fixed;display:none;width:110px;height:110px;margin:-55px;border:1px solid rgba(238,227,211,.35);border-radius:50%;pointer-events:none}
 #stick i{position:absolute;left:33px;top:33px;width:42px;height:42px;border-radius:50%;background:rgba(238,227,211,.35)}
@@ -48,13 +56,15 @@ button:hover{background:rgba(238,227,211,.1)}
 <div id="hud" hidden>
   <div id="cross"></div>
   <div id="comp"><div id="strip"></div><div id="info"><span id="clock"></span><span id="dist"></span></div></div>
-  <div id="gun">VITALWERT<div class="bar v"><i id="hp"></i></div>SOLARKERN<div class="bar"><i id="energy"></i></div><div class="bar h"><i id="heat"></i></div><span id="state"></span></div>
+  <div id="gun">VITAL<div class="bar v"><i id="hp"></i></div>NAHRUNG<div class="bar h2"><i id="hunger"></i></div>WASSER<div class="bar w"><i id="thirst"></i></div><div id="temp"></div>SOLARKERN<div class="bar"><i id="energy"></i></div><div class="bar h"><i id="heat"></i></div><span id="state"></span></div>
   <div id="banner"><div id="bTitle"></div><div id="bSub"></div></div>
   <button id="prompt" hidden><span id="pLabel"></span><i id="pBar"></i></button>
   <div id="toast"></div><div id="vign"></div>
-  <button class="tb" id="bFire">Feuer</button><button class="tb" id="bFocus">Fokus</button><button class="tb" id="bJump">Sprung</button><button class="tb" id="bPause">II</button>
+  <button class="tb" id="bFire">Feuer</button><button class="tb" id="bFocus">Fokus</button><button class="tb" id="bJump">Sprung</button><button class="tb" id="bPause">II</button><button class="tb" id="bBag">Tasche</button>
 </div>
 <div id="stick"><i></i></div>
+<div id="fade"></div>
+<div id="panel" hidden><header><h2 id="pTitle"></h2><span id="pNote"></span><button id="pClose">Schließen</button></header><div id="pBody"></div></div>
 <div id="log" hidden>
   <h2>BORDLOG · RETTUNGSKAPSEL 3</h2>
   <p>Aufprall registriert. Landemodul nicht mehr erreichbar. Trümmer verteilen sich Richtung Nordost.</p>
@@ -69,7 +79,7 @@ button:hover{background:rgba(238,227,211,.1)}
   <button id="start">Aufwachen</button>
   <button id="new">Neu stranden</button>
   <div class="row">Grafik <button data-q="niedrig">Niedrig</button><button data-q="mittel">Mittel</button><button data-q="hoch">Hoch</button></div>
-  <div id="keys"><span class="k">WASD laufen · Shift rennen · Leertaste springen · Linksklick Puls · Rechtsklick halten Fokusschuss · R entlüften · E lesen · Esc Pause</span><span class="t">Links wischen zum Laufen (ganz durchdrücken: rennen), rechts umsehen. Fokus halten und loslassen für den starken Schuss.</span></div>
+  <div id="keys"><span class="k">WASD laufen · Shift rennen · Leertaste springen · Linksklick Puls · Rechtsklick halten Fokusschuss · R entlüften · E benutzen · I Rucksack · Esc Pause</span><span class="t">Links wischen zum Laufen (ganz durchdrücken: rennen), rechts umsehen. Fokus halten und loslassen für den starken Schuss.</span></div>
   <div id="stats" style="font-size:12px;color:#a2968a"></div>
 </div>
 <script>/*BUNDLE*/</script>

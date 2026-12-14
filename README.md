@@ -8,7 +8,7 @@
 ## Phasen
 - [x] 1 – Open World mit 6 Regionen, Bewegung, Tag/Nacht, Solarwaffe, Absturzstelle, lokales Speichern
 - [x] 2 – Kreaturen, Ökosystem, Kampf, Monsterverwertung
-- [ ] 3 – Survival (Gesundheit, Hunger, Durst, Temperatur), Inventar, Crafting, Wetter
+- [x] 3 – Survival (Gesundheit, Hunger, Durst, Temperatur), Inventar, Crafting, Wetter
 - [ ] 4 – Erkundungsorte, Scanner, Story-Funde, Progression
 - [ ] 5 – Basisbau, Kommunikation mit der Crew
 - [ ] 6 – Cloud-Speicher, Statistiken, Ranglisten

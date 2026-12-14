@@ -7,6 +7,10 @@ import { height, weights, REGIONS } from './regions.js';
 import { clamp, lerp } from './noise.js';
 import { initAudio, updateAudio, sfx } from './audio.js';
 import { Ecosystem } from './creatures.js';
+import { createPanel } from './panel.js';
+import { createSurvival } from './survival.js';
+import { createWeather } from './weather.js';
+import { createBase } from './base.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -24,12 +28,12 @@ const camera = new THREE.PerspectiveCamera(74, 1, 0.1, 4000);
 camera.rotation.order = 'YXZ';
 const world = new World(scene), sky = new Sky(scene), weapon = new Weapon(renderer, scene), site = buildSite(scene);
 const baseNear = world.near.bind(world);
-world.near = (x, z) => baseNear(x, z).concat(site.colliders);
+world.near = (x, z) => baseNear(x, z).concat(site.colliders, G.base?.colliders() || []);
 
 // ---------- Speichern ----------
 const KEY = 'planet-red-save-1';
 const fresh = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0.33, day: 1, energy: 55, dist: 0, seen: [0], log: false,
-  hp: 100, inv: {}, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0 } });
+  hp: 100, hunger: 90, thirst: 85, temp: 37, thermo: 0, structures: [], inv: { ration: 2, wasser: 2 }, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0 } });
 function load() { try { const f = fresh(), s = { ...f, ...JSON.parse(localStorage.getItem(KEY)) }; s.stats = { ...f.stats, ...s.stats }; return s; } catch { return fresh(); } }
 let save = load();
 let quality = (() => { try { return localStorage.getItem('planet-red-q'); } catch { return null; } })() || (touch ? 'mittel' : 'hoch');
@@ -74,6 +78,18 @@ G.interactions.push(() => {
     c.extracted = true; save.stats.harvested++; sfx.gather(); toast(got.join(' · ') || 'Rucksack voll'); persist();
   } };
 });
+let fadeV = 0;
+G.fade = () => (fadeV = 1);
+G.panel = createPanel(() => { running = false; keys.clear(); fireHeld = focusHeld = false; holding = null; document.exitPointerLock?.(); },
+  () => { running = true; persist(); if (!touch) $('c').requestPointerLock?.()?.catch?.(() => {}); });
+G.base = createBase(scene, G);
+G.weather = createWeather(scene, G);
+G.build = (t) => G.base.place(t);
+G.nearFire = () => !!G.base.near('lager', p.pos.x, p.pos.z, 7);
+G.sheltered = () => !!(G.base.near('lager', p.pos.x, p.pos.z, 3) || G.indoors?.());
+G.respawn = () => { const c = [...save.structures].reverse().find((s) => s.t === 'lager'); return c ? { x: c.x + 3, z: c.z, label: 'in deinem letzten Lager' } : null; };
+const survive = createSurvival(G);
+G.interactions.push(() => G.base.near('lager', p.pos.x, p.pos.z, 4) ? { label: 'Schlafen', hold: 1, run: () => { G.sleep(); persist(); } } : null);
 function apply(s) {
   p.pos.set(s.x, height(s.x, s.z), s.z); p.yaw = s.yaw; p.pitch = s.pitch; p.vx = p.vz = p.vy = 0;
   weapon.energy = s.energy;
@@ -82,7 +98,7 @@ function persist() {
   Object.assign(save, { x: p.pos.x, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, energy: weapon.energy });
   try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {}
 }
-apply(save);
+apply(save); G.base.load();
 
 function setQuality(q) {
   quality = q;
@@ -122,14 +138,16 @@ function pause() {
 }
 $('start').onclick = start;
 $('new').onclick = () => {
-  if ($('new').dataset.sure) { save = fresh(); apply(save); persist(); $('new').textContent = 'Neu stranden'; delete $('new').dataset.sure; start(); }
+  if ($('new').dataset.sure) { save = fresh(); apply(save); eco.clear(); G.base.load(); G.weather.reset(); persist(); $('new').textContent = 'Neu stranden'; delete $('new').dataset.sure; start(); }
   else { $('new').dataset.sure = 1; $('new').textContent = 'Spielstand löschen? Nochmal tippen'; }
 };
 document.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => setQuality(b.dataset.q)));
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !touch) pause(); });
 addEventListener('keydown', (e) => {
+  if (G.panel.open) { if (['KeyI', 'Tab', 'Escape'].includes(e.code)) { e.preventDefault(); G.panel.close(); } return; }
   if (e.code === 'Escape' || e.code === 'KeyP') pause();
   if (!running) return;
+  if (e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); return G.openBag(); }
   keys.add(e.code);
   if (e.code === 'Space') { jumpQueued = true; e.preventDefault(); }
   if (e.code === 'KeyR') weapon.vent();
@@ -178,6 +196,7 @@ hold('bFire', () => { fireHeld = true; fireQueued = true; }, () => (fireHeld = f
 hold('bFocus', () => (focusHeld = true), () => (focusHeld = false));
 hold('bJump', () => (jumpQueued = true));
 $('bPause').onclick = pause;
+$('bBag').onclick = () => running && G.openBag();
 hold('prompt', () => interact(true), () => interact(false));
 
 // ---------- Interaktion ----------
@@ -291,6 +310,8 @@ function hud(dt) {
   const d = Math.hypot(p.pos.x, p.pos.z + 8);
   $('dist').textContent = d > 30 ? `Kapsel ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}` : '';
   $('hp').style.width = Math.max(0, save.hp) + '%';
+  $('hunger').style.width = save.hunger + '%'; $('thirst').style.width = save.thirst + '%';
+  $('temp').textContent = `Körper ${save.temp.toFixed(1)} °C · Luft ${Math.round(G.ambient ?? 20)} °C`;
   G.hud?.();
   $('stats').textContent = `Tag ${save.day} · ${(save.dist / 1000).toFixed(2)} km gelaufen · ${save.seen.length}/${REGIONS.length} Regionen`;
 }
@@ -317,6 +338,9 @@ function frame(now) {
     fireQueued = false;
     const run = move > 7;
     eco.update(dt, p.pos, sky.sunDir.y < -0.03, fireQueued || weapon.cool > 0.1 ? 90 : run ? 34 : 0, G.storm);
+    survive(dt, sunVal, move);
+    G.weather.update(dt, elapsed, camera.position, sky.sunDir.y);
+    G.storm = G.weather.kind === 'sturm' && G.weather.power > 0.4;
     G.update?.(dt, sunVal);
     updateAction(dt);
     if (save.hp < 100 && (G.canHeal?.() ?? true)) save.hp = Math.min(100, save.hp + dt * 0.5);
@@ -324,6 +348,7 @@ function frame(now) {
   }
   if ((toastT -= dt) < 0) $('toast').style.opacity = 0;
   hurtT = Math.max(0, hurtT - dt);
+  fadeV = Math.max(0, fadeV - dt * 0.6); $('fade').style.opacity = fadeV;
   $('vign').style.opacity = Math.max(hurtT, save.hp < 30 ? 0.35 : 0);
   camera.position.set(p.pos.x, p.pos.y + 1.7 + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 : 0), p.pos.z);
   camera.rotation.set(p.pitch + weapon.kick * 0.012, p.yaw, 0);
@@ -331,8 +356,9 @@ function frame(now) {
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 8)); camera.updateProjectionMatrix(); }
 
   world.update(p.pos.x, p.pos.z, world.chunks.size < 40 ? 24 : 6);
-  sky.update(save.time, camera.position, elapsed, running ? dt : 0, 12 / world.radius);
-  if ((sunTimer -= dt) < 0) { sunTimer = 0.2; sunVal = sunExposure(); }
+  sky.update(save.time, camera.position, elapsed, running ? dt : 0, (12 / world.radius) * G.weather.fog);
+  sky.sun.intensity *= G.weather.kind === 'sturm' ? 1 - G.weather.power * 0.75 : 1;
+  if ((sunTimer -= dt) < 0) { sunTimer = 0.2; sunVal = sunExposure() * (G.weather?.sun ?? 1); }
   weapon.update(running ? dt : 0, elapsed, camera, world, sunVal, move, look, sky);
   look.x = look.y = 0;
   updateAudio(elapsed, p.pos.y, chargeT);
