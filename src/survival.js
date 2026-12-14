@@ -3,8 +3,10 @@ import { weights } from './regions.js';
 import { clamp, lerp } from './noise.js';
 import { DAY_SECONDS } from './sky.js';
 import { BUILDINGS } from './base.js';
+import { relicBonus } from './activities.js';
 
 export const USE = {
+  pilz: { info: 'Selbst gezüchtet. Sättigt und erfrischt etwas.', verb: 'Essen', run: (s) => { s.hunger = Math.min(100, s.hunger + 22); s.thirst = Math.min(100, s.thirst + 6); } },
   ration: { info: 'Gegart. Stillt Hunger deutlich.', verb: 'Essen', run: (s) => { s.hunger = Math.min(100, s.hunger + 38); } },
   wasser: { info: 'Gefiltert. Löscht Durst deutlich.', verb: 'Trinken', run: (s) => { s.thirst = Math.min(100, s.thirst + 45); } },
   medkit: { info: 'Stellt Vitalwert wieder her.', verb: 'Anwenden', run: (s) => { s.hp = Math.min(100, s.hp + 55); } },
@@ -13,6 +15,7 @@ export const USE = {
   fluessigkeit: { info: 'Ungefiltert trinkbar.', verb: 'Trinken', run: (s) => { s.thirst = Math.min(100, s.thirst + 14); } },
 };
 export const RECIPES = [
+  { out: 'mine', n: 2, cost: { kristall: 1, schrott: 2 } },
   { out: 'ration', n: 1, cost: { gewebe: 2 } },
   { out: 'wasser', n: 1, cost: { fluessigkeit: 2 } },
   { out: 'medkit', n: 1, cost: { druese: 1, gewebe: 1 } },
@@ -22,10 +25,10 @@ export const RECIPES = [
 const BASE_TEMP = [34, 31, 30, 22, 33, 27]; // Tagesspitze je Region
 
 export function createSurvival(G) {
-  Object.assign(G.ITEMS, { ration: 'Ration', wasser: 'Wasser', medkit: 'Medipack', thermo: 'Thermofutter', lagerkit: 'Lagerpaket' });
+  Object.assign(G.ITEMS, { ration: 'Ration', wasser: 'Wasser', medkit: 'Medipack', thermo: 'Thermofutter', pilz: 'Pilz', mine: 'Sonnenmine', lagerkit: 'Lagerpaket' });
   const inv = () => G.save.inv;
   const count = () => Object.values(inv()).reduce((a, b) => a + b, 0);
-  G.capacity = () => 30 + (G.up.backpack || 0) * 20;
+  G.capacity = () => 30 + (G.up.backpack || 0) * 20 + relicBonus(G.save, 'bag') * 6;
   G.space = () => Math.max(0, G.capacity() - count());
   G.have = (cost) => Object.entries(cost).every(([k, v]) => (inv()[k] || 0) >= v);
   G.pay = (cost) => { for (const [k, v] of Object.entries(cost)) inv()[k] -= v; };
@@ -36,10 +39,11 @@ export function createSurvival(G) {
     title: 'Rucksack', note: `${count()} / ${G.capacity()} Plätze`,
     sections: [
       { rows: Object.entries(inv()).filter(([, n]) => n > 0).map(([k, n]) => ({
-        name: `${G.ITEMS[k] || k} ×${n}`, info: USE[k]?.info || (k === 'lagerkit' ? 'Errichtet hier ein Lager zum Schlafen und Kochen.' : 'Baumaterial'),
-        action: USE[k]?.verb || (k === 'lagerkit' ? 'Aufbauen' : null),
+        name: `${G.ITEMS[k] || k} ×${n}`, info: USE[k]?.info || (k === 'lagerkit' ? 'Errichtet hier ein Lager zum Schlafen und Kochen.' : k === 'mine' ? 'Explodiert, wenn eine Kreatur nahe kommt. Taste G.' : 'Baumaterial'),
+        action: USE[k]?.verb || (k === 'lagerkit' ? 'Aufbauen' : k === 'mine' ? 'Legen' : null),
         run: () => {
           if (k === 'lagerkit') { if (!G.build('lager')) return; inv()[k]--; G.panel.close(); return; }
+          if (k === 'mine') { G.activities.layMine(); G.panel.close(); return; }
           inv()[k]--; USE[k].run(G.save); G.sfx.gather();
         },
       })) },
@@ -64,7 +68,7 @@ export function createSurvival(G) {
     if (target < s.time) s.day++;
     const hours = (((target - s.time) + 1) % 1) * 24;
     s.time = target; s.hunger = Math.max(5, s.hunger - hours * 1.6); s.thirst = Math.max(5, s.thirst - hours * 2);
-    s.hp = Math.min(100, s.hp + hours * 6); s.temp = 37; G.weather.reset();
+    s.hp = Math.min(100, s.hp + hours * 6); s.temp = 37; s.slept = true; G.weather.reset();
     G.fade(); G.toast(`${Math.round(hours)} Stunden geschlafen`);
   };
 

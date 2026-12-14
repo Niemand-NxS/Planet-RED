@@ -1,4 +1,6 @@
 // Fortschritt: Werkbank-Verbesserungen und Schussmodi
+import { relicBonus } from './activities.js';
+
 export const UPGRADES = [
   { id: 'backpack', name: 'Größerer Rucksack', max: 2, info: '+20 Plätze', cost: { schrott: 4, panzer: 2 } },
   { id: 'suit', name: 'Schutzanzug', max: 3, info: 'Weniger Schaden, bessere Isolierung', cost: { panzer: 4, schrott: 3 } },
@@ -14,7 +16,7 @@ export const MODES = { puls: 'Puls', streu: 'Streuschuss', lanze: 'Sonnenlanze' 
 
 export function createUpgrades(G) {
   const apply = () => {
-    G.weapon.max = 500 + (G.up.cap || 0) * 150;
+    G.weapon.max = 500 + (G.up.cap || 0) * 150 + relicBonus(G.save, 'cap') * 60;
     G.weapon.rate = 1 + (G.up.charge || 0) * 0.5;
     if (G.weapon.mode !== 'puls' && !G.up[G.weapon.mode]) G.weapon.mode = 'puls';
   };

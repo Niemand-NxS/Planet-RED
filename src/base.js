@@ -45,6 +45,12 @@ export const BUILDINGS = {
     add(head, box(0.6, 0.4, 0.7), mats.hull, 0, 0, 0); add(head, cyl(0.07, 0.09, 1), mats.dark, 0, 0, 0.75, Math.PI / 2);
     add(head, new THREE.IcosahedronGeometry(0.14, 1), mats.lamp, 0, 0.28, -0.1);
   } },
+  beet: { name: 'Zuchtbeet', r: 1.5, cost: { schrott: 3, fluessigkeit: 3 }, info: 'Liefert jeden Tag essbare Pilze.', make(g) {
+    add(g, box(2.2, 0.35, 1.2), mats.dark, 0, 0.18, 0); add(g, box(2, 0.1, 1), M(0x4a2e1e, 0, 1), 0, 0.38, 0);
+    const cap = M(0xd8c3a4, 0, 0.7);
+    for (let i = 0; i < 14; i++) { const x = -0.85 + (i % 7) * 0.28, z = i < 7 ? -0.24 : 0.24, h = 0.14 + ((i * 7) % 5) * 0.035;
+      add(g, cyl(0.025, 0.035, h, 6), mats.hull, x, 0.42 + h / 2, z); add(g, new THREE.SphereGeometry(0.09, 10, 6, 0, 6.29, 0, Math.PI / 2), cap, x, 0.42 + h, z); }
+  } },
   antenne: { name: 'Kommunikationsanlage', r: 2.4, cost: { schrott: 10, schaltkreis: 5, antennenkern: 1, phasenplatte: 1, verstaerker: 1 }, info: 'Stellt den Kontakt zur Crew her. Braucht einen Generator in 30 m.', make(g) {
     for (let i = 0; i < 3; i++) { const a = i * 2.094; add(g, cyl(0.07, 0.1, 6.4), mats.dark, Math.cos(a) * 0.9, 3, Math.sin(a) * 0.9, Math.sin(a) * 0.29, 0, -Math.cos(a) * 0.29); }
     for (const y of [2, 4]) add(g, new THREE.TorusGeometry(0.9 - y * 0.13, 0.05, 6, 3), mats.orange, 0, y, 0, Math.PI / 2);

@@ -13,6 +13,8 @@ import { createWeather } from './weather.js';
 import { createBase } from './base.js';
 import { createPlaces } from './places.js';
 import { createComms } from './comms.js';
+import { createQuests } from './quests.js';
+import { createActivities, relicBonus } from './activities.js';
 import { createRecords, encode, decode } from './records.js';
 import { createUpgrades, MODES } from './upgrades.js';
 
@@ -37,7 +39,7 @@ world.near = (x, z) => baseNear(x, z).concat(site.colliders, G.base?.colliders()
 // ---------- Speichern ----------
 const KEY = 'planet-red-save-1';
 const fresh = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0.33, day: 1, energy: 500, dist: 0, seen: [0], log: false,
-  store: {}, contact: null, play: 0, looted: [], visited: [], logs: [], blueprints: [], parts: [], mined: {}, hp: 100, hunger: 90, thirst: 85, temp: 37, thermo: 0, structures: [], inv: { ration: 2, wasser: 2 }, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0, crates: 0 } });
+  store: {}, contact: null, play: 0, artifacts: [], jobs: [], track: null, slept: false, looted: [], visited: [], logs: [], blueprints: [], parts: [], mined: {}, hp: 100, hunger: 90, thirst: 85, temp: 37, thermo: 0, structures: [], inv: { ration: 2, wasser: 2 }, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0, crates: 0 } });
 function load() { try { const f = fresh(), s = { ...f, ...JSON.parse(localStorage.getItem(KEY)) }; s.stats = { ...f.stats, ...s.stats }; return s; } catch { return fresh(); } }
 let save = load();
 if (!save.akku2) { save.akku2 = true; save.energy = 500 + (save.up?.cap || 0) * 150; }
@@ -103,6 +105,11 @@ G.upgrades = createUpgrades(G);
 G.comms = createComms(G);
 G.interactions.push(() => G.safeCave() ? { label: sky.sunDir.y < 0.1 ? 'Bis zum Morgen schlafen' : 'Bis zum Abend rasten', hold: 1, run: () => { G.sleep(); persist(); } } : null);
 G.records = createRecords(G);
+let shakeT = 0;
+G.shake = (v) => (shakeT = Math.max(shakeT, v));
+G.activities = createActivities(scene, G);
+G.quests = createQuests(G, { x: 0, z: -8 });
+const holster = () => { if (!running) return; weapon.holstered = !weapon.holstered; chargeT = 0; toast(weapon.holstered ? 'Waffe weggepackt · schneller unterwegs' : 'Waffe gezogen'); };
 G.onContact = () => G.records.contact();
 G.interactions.push(() => Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5 || G.base.near('werkbank', p.pos.x, p.pos.z, 3.5) ? { label: 'Werkbank benutzen', run: () => G.upgrades.open() } : null);
 G.interactions.push(() => G.base.near('lager', p.pos.x, p.pos.z, 4) ? { label: 'Schlafen', hold: 1, run: () => { G.sleep(); persist(); } } : null);
@@ -160,18 +167,18 @@ $('bSave').onclick = () => {
     { name: 'Code kopieren', info: 'Legt den aktuellen Spielstand in die Zwischenablage.', action: 'Kopieren', run: () => { const c = encode(save); navigator.clipboard?.writeText(c).then(() => toast('Kopiert'), () => prompt('Code kopieren:', c)) ?? prompt('Code kopieren:', c); } },
     { name: 'Code laden', info: 'Ersetzt den aktuellen Spielstand.', action: 'Einfügen', run: () => {
       const c = prompt('Spielstand-Code einfügen:'); if (!c) return;
-      try { save = { ...fresh(), ...decode(c) }; apply(save); eco.clear(); G.places.reset(); G.comms.reset(); G.base.load(); G.upgrades.apply(); weapon.energy = save.energy; persist(); G.panel.close(); }
+      try { save = { ...fresh(), ...decode(c) }; apply(save); eco.clear(); G.places.reset(); G.comms.reset(); G.activities.reset(); G.base.load(); G.upgrades.apply(); weapon.energy = save.energy; persist(); G.panel.close(); }
       catch { alert('Der Code ist ungültig.'); } } },
   ] }] }));
 };
 $('new').onclick = () => {
-  if ($('new').dataset.sure) { save = fresh(); apply(save); eco.clear(); G.places.reset(); G.comms.reset(); G.base.load(); G.upgrades.apply(); G.weather.reset(); persist(); $('new').textContent = 'Neu stranden'; delete $('new').dataset.sure; start(); }
+  if ($('new').dataset.sure) { save = fresh(); apply(save); eco.clear(); G.places.reset(); G.comms.reset(); G.activities.reset(); G.base.load(); G.upgrades.apply(); G.weather.reset(); persist(); $('new').textContent = 'Neu stranden'; delete $('new').dataset.sure; start(); }
   else { $('new').dataset.sure = 1; $('new').textContent = 'Spielstand löschen? Nochmal tippen'; }
 };
 document.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => setQuality(b.dataset.q)));
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !touch) pause(); });
 addEventListener('keydown', (e) => {
-  if (G.panel.open) { if (['KeyI', 'Tab', 'Escape'].includes(e.code)) { e.preventDefault(); G.panel.close(); } return; }
+  if (G.panel.open) { if (['KeyI', 'KeyJ', 'Tab', 'Escape'].includes(e.code)) { e.preventDefault(); G.panel.close(); } return; }
   if (e.code === 'Escape' || e.code === 'KeyP') pause();
   if (!running) return;
   if (e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); return G.openBag(); }
@@ -180,6 +187,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') weapon.vent();
   if (e.code === 'KeyQ') G.places.scan();
   if (e.code === 'KeyV') G.upgrades.cycle();
+  if (e.code === 'KeyH' && !e.repeat) holster();
+  if (e.code === 'KeyG' && !e.repeat) G.activities.layMine();
+  if (e.code === 'KeyJ') G.quests.open();
   if (e.code === 'KeyE' && !e.repeat) interact(true);
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyE') interact(false); });
@@ -227,6 +237,9 @@ hold('bJump', () => (jumpQueued = true));
 $('bPause').onclick = pause;
 $('comp').onclick = () => touch && running && G.places.scan();
 $('gun').onclick = () => touch && running && G.upgrades.cycle();
+$('bHolster').onclick = holster;
+$('quest').onclick = () => running && G.quests.open();
+addEventListener('wheel', holster, { passive: true });
 $('bBag').onclick = () => running && G.openBag();
 hold('prompt', () => interact(true), () => interact(false));
 
@@ -260,8 +273,8 @@ function movePlayer(dt) {
   if (keys.has('KeyD') || keys.has('ArrowRight')) s += 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) s -= 1;
   const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
-  const sprint = (keys.has('ShiftLeft') || (touch && l > 0.98)) && f > 0.5 && !focusHeld;
-  const speed = sprint ? 9.2 : focusHeld ? 3 : 5.2;
+  const sprint = (keys.has('ShiftLeft') || (touch && l > 0.98)) && f > 0.5 && (!focusHeld || weapon.holstered);
+  const speed = (sprint ? 9.2 : focusHeld && !weapon.holstered ? 3 : 5.2) * (weapon.holstered ? 1.18 : 1) * (1 + relicBonus(save, 'speed') * 0.03);
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   const tx = (-sin * f + cos * s) * speed, tz = (-cos * f - sin * s) * speed;
   const k = 1 - Math.exp(-dt * (p.ground ? 10 : 1.5));
@@ -311,7 +324,7 @@ function sunExposure() {
 let inCave = false, banner = 0, region = -1, sunVal = 0, sunTimer = 0, hudTimer = 0;
 function showBanner(title, sub) { $('bTitle').textContent = title; $('bSub').textContent = sub; $('banner').classList.add('on'); banner = 4.5; }
 const compass = $('strip');
-const marksEl = Array.from({ length: 12 }, () => { const e = document.createElement('span'); e.className = 'sig'; compass.appendChild(e); return e; });
+const marksEl = Array.from({ length: 16 }, () => { const e = document.createElement('span'); e.className = 'sig'; compass.appendChild(e); return e; });
 const MARKS = [['N', 0], ['NO', 45], ['O', 90], ['SO', 135], ['S', 180], ['SW', 225], ['W', 270], ['NW', 315], ['▲', null]].map(([t, a]) => {
   const e = document.createElement('span'); e.textContent = t; if (a === null) e.className = 'pod'; compass.appendChild(e); return { e, a };
 });
@@ -324,7 +337,8 @@ function hud(dt) {
     m.e.style.display = Math.abs(diff) < 62 ? '' : 'none';
     m.e.style.left = 50 + diff / 1.3 + '%';
   }
-  const marks = G.places.marks();
+  const goal = G.quests.target();
+  const marks = [...(goal ? [{ ...goal, goal: true }] : []), ...G.activities.marks(), ...G.places.marks()];
   let nearest = '';
   marksEl.forEach((el, i) => {
     const m = marks[i];
@@ -333,7 +347,8 @@ function hud(dt) {
     const d = Math.round(Math.hypot(m.x - p.pos.x, m.z - p.pos.z));
     el.style.display = Math.abs(diff) < 62 ? '' : 'none';
     el.style.left = 50 + diff / 1.3 + '%';
-    el.textContent = m.foe ? '•' : m.part ? '✦' : m.done ? '◇' : '◆';
+    el.classList.toggle('goal', !!m.goal);
+    el.textContent = m.goal ? '★' : m.foe ? '•' : m.part ? '✦' : m.done ? '◇' : '◆';
     el.classList.toggle('foe', !!m.foe);
     if (Math.abs(diff) < 6 && !nearest) nearest = `${m.name} · ${d} m`;
   });
@@ -375,19 +390,22 @@ function frame(now) {
     save.time += dt / DAY_SECONDS;
     if (save.time >= 1) { save.time -= 1; save.day++; }
     move = movePlayer(dt);
-    if (focusHeld && weapon.venting <= 0 && weapon.cool <= 0 && weapon.energy >= 8) {
+    if (focusHeld && !weapon.holstered && weapon.venting <= 0 && weapon.cool <= 0 && weapon.energy >= 8) {
       chargeT = Math.min(1, chargeT + dt / 1.2);
     } else {
       if (chargeT > 0.25 && !focusHeld) weapon.fire(camera, Math.min(chargeT, (weapon.energy - 3) / 20));
       chargeT = 0;
     }
     weapon.charge = chargeT;
-    if (!focusHeld && (fireQueued || fireHeld)) weapon.fire(camera, 0);
+    if (weapon.holstered && fireQueued) weapon.holstered = false;
+    else if (!focusHeld && (fireQueued || fireHeld)) weapon.fire(camera, 0);
     fireQueued = false;
     const run = move > 7;
     eco.update(dt, p.pos, sky.sunDir.y < -0.03, fireQueued || weapon.cool > 0.1 ? 90 : run ? 34 : 0, G.storm);
     survive(dt, sunVal, move);
     G.places.update(dt);
+    G.activities.update(dt);
+    G.quests.update(dt);
     const cave = !!G.safeCave();
     if (cave && !inCave) showBanner('Sichere Höhle', 'Hier kannst du schlafen');
     inCave = cave;
@@ -407,7 +425,8 @@ function frame(now) {
   fadeV = Math.max(0, fadeV - dt * 0.6); $('fade').style.opacity = fadeV;
   $('vign').style.opacity = Math.max(hurtT, save.hp < 30 ? 0.35 : 0);
   camera.position.set(p.pos.x, p.pos.y + 1.7 + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 : 0), p.pos.z);
-  camera.rotation.set(p.pitch + weapon.kick * 0.012, p.yaw, 0);
+  shakeT = Math.max(0, shakeT - dt);
+  camera.rotation.set(p.pitch + weapon.kick * 0.012 + (Math.random() - 0.5) * shakeT * 0.08, p.yaw + (Math.random() - 0.5) * shakeT * 0.08, 0);
   const fov = 74 - chargeT * 10 + (move > 7.5 ? 6 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 8)); camera.updateProjectionMatrix(); }
 
@@ -419,7 +438,8 @@ function frame(now) {
   weapon.update(running ? dt : 0, elapsed, camera, world, sunVal, move, look, sky);
   look.x = look.y = 0;
   updateAudio(elapsed, p.pos.y, chargeT);
-  if (running) hud(dt);
+  if (running) { hud(dt); camera.updateMatrixWorld(); G.quests.draw(camera); }
+  $('cross').hidden = weapon.holstered;
 
   renderer.clear();
   renderer.render(scene, camera);

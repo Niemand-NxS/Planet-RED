@@ -190,7 +190,7 @@ export class Ecosystem {
     if (byPlayer && c.S.temper === 'prey') c.state = 'flee';
     if (c.hp <= 0) {
       c.dead = true; c.hp = 0; sfx.creature(c.scale, true);
-      if (byPlayer) { this.G.stats.kills++; if (c.S.boss) { this.G.save.bosses.push(c.id); this.G.banner(c.S.name, 'Bezwungen'); this.G.stats.bosses++; } }
+      if (byPlayer) { this.G.stats.kills++; this.G.onKill?.(c); if (c.S.boss) { this.G.save.bosses.push(c.id); this.G.banner(c.S.name, 'Bezwungen'); this.G.stats.bosses++; } }
     }
   }
   nearestCorpse(x, z) {
@@ -207,7 +207,7 @@ export class Ecosystem {
       const c = this.list[i], S = c.S;
       const dx = pp.x - c.x, dz = pp.z - c.z, dist = Math.hypot(dx, dz);
       if (c.dead) c.deadT += dt;
-      if (dist > (S.boss ? 420 : 300) || c.deadT > 180) { c.dispose(this.scene); this.list.splice(i, 1); continue; }
+      if (dist > (S.boss || c.job ? 420 : 300) || c.deadT > 180) { c.dispose(this.scene); this.list.splice(i, 1); continue; }
       c.alert -= dt; c.cool -= dt; c.timer -= dt;
       for (const n of this.noises) if (!c.dead && S.temper !== 'prey' && Math.hypot(c.x - n.x, c.z - n.z) < n.r * (S.temper === 'burrow' ? 1.5 : 1)) { c.alert = Math.max(c.alert, 6); c.target = 'player'; }
       let tx = null, tz = null, speed = 0;

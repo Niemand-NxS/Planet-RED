@@ -5,12 +5,14 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { height } from './regions.js';
 import { clamp, lerp, smooth } from './noise.js';
 import { sfx } from './audio.js';
+import { buildHands } from './hands.js';
 
 export class Weapon {
   constructor(renderer, scene) {
     this.world3 = scene;
     this.energy = 500; this.heat = 0; this.charge = 0; this.cool = 0; this.venting = 0;
     this.max = 500; this.rate = 1; this.mode = 'puls';
+    this.holstered = false; this.stow = 0;
     this.kick = 0; this.sway = new THREE.Vector2(); this.open = 0; this.bob = 0;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.01, 10);
@@ -35,7 +37,7 @@ export class Weapon {
   build() {
     const M = (color, metalness, roughness) => new THREE.MeshStandardMaterial({ color, metalness, roughness, envMapIntensity: 0.55 });
     const shell = M(0xb9ae9c, 0.35, 0.48), dark = M(0x26262a, 0.75, 0.38), brass = M(0xa9813f, 0.95, 0.3),
-      cell = M(0x1c2740, 0.8, 0.18), glove = M(0x34302c, 0.1, 0.85), suit = M(0x565046, 0.05, 0.95);
+      cell = M(0x1c2740, 0.8, 0.18);
     this.gun = new THREE.Group();
     const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = this.gun) => {
       const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m;
@@ -72,26 +74,13 @@ export class Weapon {
     // Anzeige: 8 Energiesegmente
     this.segs = Array.from({ length: 8 }, (_, i) => add(B(0.004, 0.009, 0.015, 0.001),
       new THREE.MeshStandardMaterial({ color: 0x1a120a, emissive: 0xd98a3a }), -0.047, 0.022, 0.175 - i * 0.02));
-    // Hände
-    const limb = (mat, r, a, b) => {
-      const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), d = vb.clone().sub(va);
-      const m = add(new THREE.CapsuleGeometry(r, d.length(), 6, 14), mat, 0, 0, 0);
-      m.position.copy(va).addScaledVector(d, 0.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-    };
-    limb(glove, 0.033, [0.012, -0.085, 0.14], [0.035, -0.12, 0.2]);
-    limb(suit, 0.048, [0.045, -0.13, 0.23], [0.17, -0.27, 0.5]);
-    limb(M(0xa4502a, 0.1, 0.8), 0.051, [0.075, -0.163, 0.295], [0.092, -0.182, 0.33]);
-    limb(glove, 0.014, [0.022, -0.07, 0.11], [-0.018, -0.065, 0.105]);
-    limb(glove, 0.031, [-0.015, -0.075, -0.13], [-0.06, -0.11, -0.08]);
-    for (let i = 0; i < 4; i++) limb(glove, 0.0105, [-0.035, -0.066, -0.17 + i * 0.024], [0.032, -0.054, -0.17 + i * 0.024]);
-    limb(suit, 0.045, [-0.08, -0.125, -0.06], [-0.3, -0.31, 0.3]);
+    buildHands(this.gun);
     this.scene.add(this.gun);
     this.muzzle = new THREE.Object3D(); this.muzzle.position.z = -0.41; this.gun.add(this.muzzle);
   }
   vent() { if (this.venting <= 0 && this.heat > 0.15) { this.venting = 1.5; this.charge = 0; sfx.vent(); } }
   fire(cam, power) {
-    if (this.venting > 0 || this.cool > 0) return false;
+    if (this.venting > 0 || this.cool > 0 || this.stow > 0.05) return false;
     const cost = (3 + power * 20) * (this.mode === 'streu' ? 2.2 : this.mode === 'lanze' ? 1.6 : 1);
     if (this.energy < cost - 0.01) { sfx.empty(); this.cool = 0.25; return false; }
     this.energy -= cost;
@@ -155,7 +144,7 @@ export class Weapon {
     this.lastCam = cam.position;
     this.cool -= dt;
     this.charging = sun > 0.05 && this.energy < this.max;
-    this.energy = clamp(this.energy + sun * 12 * this.rate * dt, 0, this.max);
+    this.energy = clamp(this.energy + sun * 12 * this.rate * (this.holstered ? 1.3 : 1) * dt, 0, this.max);
     this.heat = Math.max(0, this.heat - dt * (this.venting > 0 ? 0.7 : 0.1));
     this.venting -= dt;
     this.updateShots(dt, world);
@@ -169,11 +158,16 @@ export class Weapon {
     const run = smooth(6.5, 9, move);
     const narrow = cam.aspect < 1;
     const shake = this.charge * 0.0025;
+    this.stow = clamp(this.stow + (this.holstered ? dt : -dt) * 2.8);
+    const st = smooth(0, 1, this.stow);
+    this.gun.visible = this.stow < 0.98;
     this.gun.position.set(
       (narrow ? 0.1 : 0.2) + Math.sin(this.bob) * amp + this.sway.x + (Math.random() - 0.5) * shake,
       -0.165 - Math.abs(Math.cos(this.bob)) * amp + this.sway.y + Math.sin(t * 1.4) * 0.0028 - v * 0.04 - run * 0.02,
       -0.6 + this.kick * 0.045);
+    this.gun.position.y -= st * 0.42; this.gun.position.x += st * 0.14;
     this.gun.rotation.set(this.kick * 0.09 + v * 0.35 + this.sway.y - run * 0.12, this.sway.x * 1.6 + 0.04 + run * 0.35, -v * 0.6 + this.sway.x);
+    this.gun.rotation.x -= st * 1.0; this.gun.rotation.z -= st * 0.6;
     this.vanes.forEach((p) => { p.rotation.z = p.userData.s * lerp(-1.25, 0.12, Math.max(this.open, v)); });
     const e = this.energy / this.max;
     this.coreMat.emissiveIntensity = 0.1 + e * 1.3 + this.charge * 2.2 + (this.charging ? Math.sin(t * 5) * 0.2 : 0);
