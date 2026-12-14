@@ -90,6 +90,9 @@ const BUILD = {
   },
   hoehle(g, r, seed) {
     rockDome(g, 11, seed);
+    // Schlafplatz
+    add(g, box(1.1, 0.14, 2.3), M(0x6d5340, 0, 0.95), -1.6, 0.08, -6);
+    add(g, box(0.8, 0.2, 0.45), mats.cloth, -1.6, 0.2, -6.9);
     for (let i = 0; i < 7; i++) { const a = r(i) * 6.28, d = 6 + r(i + 9) * 2.5; if (Math.sin(a) > 0.7) continue; add(g, new THREE.OctahedronGeometry(1), crystal, Math.cos(a) * d, 0.4, Math.sin(a) * d, r(i + 3) - 0.5, a, r(i + 5) - 0.5).scale.set(0.25, 0.7 + r(i), 0.25); }
     const l = new THREE.PointLight(0xffb070, 30, 20, 1.6); l.position.set(0, 3, -2); g.add(l);
     return { crates: [[-4, -5]], term: [4, -5], dome: 11, mine: [[5.5, 2]] };
@@ -218,6 +221,8 @@ export function createPlaces(scene, G) {
       }
       ping -= dt;
     },
+    // Monsterhöhlen sind nicht sicher
+    safeCave() { const p = G.p.pos; return poisNear(p.x, p.z, 16).find((q) => q.type === 'hoehle' && Math.hypot(p.x - q.x, p.z - q.z) < 11.5) || null; },
     walls() { const o = []; for (const pl of live.values()) o.push(...pl.walls); return o; },
     indoors() {
       const p = G.p.pos;

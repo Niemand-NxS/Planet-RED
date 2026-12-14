@@ -26,10 +26,10 @@ function cell(i, j) {
   let v = cache.get(key);
   if (v !== undefined) return v;
   v = null;
-  if (hash(i, j, 300) < 0.5) {
+  if (hash(i, j, 300) < 0.68) {
     const x = (i + 0.2 + hash(i, j, 301) * 0.6) * CELL, z = (j + 0.2 + hash(i, j, 302) * 0.6) * CELL;
     if (Math.hypot(x, z) > 380 && !FIXED.some((f) => Math.hypot(f.x - x, f.z - z) < 90)) {
-      const t = ['wrack', 'station', 'ruine', 'ruine', 'hoehle', 'hoehle', 'nest', 'feld', 'feld', 'anlage'][Math.floor(hash(i, j, 303) * 10)];
+      const t = ['wrack', 'station', 'ruine', 'hoehle', 'hoehle', 'hoehle', 'hoehle', 'nest', 'feld', 'feld', 'anlage'][Math.floor(hash(i, j, 303) * 11)];
       v = { id: 'c' + key, type: t, x, z };
     }
   }

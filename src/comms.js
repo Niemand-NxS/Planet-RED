@@ -28,11 +28,11 @@ export function createComms(G) {
       // Generator: tagsüber laden, nachts aus dem Speicher abgeben
       const gen = near('generator', 8);
       if (gen && G.weapon.energy < G.weapon.max) {
-        gen.bank ??= 60;
-        const give = Math.min(5 * dt, gen.bank);
+        gen.bank ??= 300;
+        const give = Math.min(20 * dt, gen.bank);
         G.weapon.energy = Math.min(G.weapon.max, G.weapon.energy + give); gen.bank -= give;
       }
-      if (G.sky.sunDir.y > 0.1) for (const s of G.save.structures) if (s.t === 'generator') s.bank = Math.min(300, (s.bank ?? 60) + dt * 1.5 * G.sky.sunDir.y);
+      if (G.sky.sunDir.y > 0.1) for (const s of G.save.structures) if (s.t === 'generator') s.bank = Math.min(1500, (s.bank ?? 300) + dt * 8 * G.sky.sunDir.y);
       if (!calling) return;
       const d = Math.hypot(G.p.pos.x - calling.a.x, G.p.pos.z - calling.a.z);
       if (d > 45) { calling = null; G.toast('Signal abgebrochen: zu weit von der Antenne'); return; }

@@ -36,10 +36,11 @@ world.near = (x, z) => baseNear(x, z).concat(site.colliders, G.base?.colliders()
 
 // ---------- Speichern ----------
 const KEY = 'planet-red-save-1';
-const fresh = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0.33, day: 1, energy: 55, dist: 0, seen: [0], log: false,
+const fresh = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0.33, day: 1, energy: 500, dist: 0, seen: [0], log: false,
   store: {}, contact: null, play: 0, looted: [], visited: [], logs: [], blueprints: [], parts: [], mined: {}, hp: 100, hunger: 90, thirst: 85, temp: 37, thermo: 0, structures: [], inv: { ration: 2, wasser: 2 }, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0, crates: 0 } });
 function load() { try { const f = fresh(), s = { ...f, ...JSON.parse(localStorage.getItem(KEY)) }; s.stats = { ...f.stats, ...s.stats }; return s; } catch { return fresh(); } }
 let save = load();
+if (!save.akku2) { save.akku2 = true; save.energy = 500 + (save.up?.cap || 0) * 150; }
 let quality = (() => { try { return localStorage.getItem('planet-red-q'); } catch { return null; } })() || (touch ? 'mittel' : 'hoch');
 
 const p = { pos: new THREE.Vector3(), vy: 0, vx: 0, vz: 0, ground: true, yaw: 0, pitch: 0, stepAcc: 0 };
@@ -54,7 +55,7 @@ weapon.onHit = (pos, s) => { if (s.seen.has('hit') && !s.lance) return 0; for (c
 let toastT = 0, hurtT = 0;
 function toast(text) { $('toast').textContent = text; $('toast').style.opacity = 1; toastT = 3; }
 function hurt(dmg, fx, fz) {
-  if (!running) return;
+  if (!running || G.safeCave?.()) return;
   save.hp -= dmg * (1 - (save.up.suit || 0) * 0.18); hurtT = 0.7; sfx.hurt();
   if (fx !== undefined) { const d = Math.hypot(p.pos.x - fx, p.pos.z - fz) || 1; p.vx += ((p.pos.x - fx) / d) * 6; p.vz += ((p.pos.z - fz) / d) * 6; }
   if (save.hp <= 0) die();
@@ -97,8 +98,10 @@ G.persist = () => persist();
 Object.assign(G.ITEMS, { schrott: 'Schrott', schaltkreis: 'Schaltkreis', antennenkern: 'Antennenkern', phasenplatte: 'Phasenplatte', verstaerker: 'Signalverstärker' });
 G.places = createPlaces(scene, G);
 G.indoors = () => G.places.indoors();
+G.safeCave = () => G.places.safeCave();
 G.upgrades = createUpgrades(G);
 G.comms = createComms(G);
+G.interactions.push(() => G.safeCave() ? { label: sky.sunDir.y < 0.1 ? 'Bis zum Morgen schlafen' : 'Bis zum Abend rasten', hold: 1, run: () => { G.sleep(); persist(); } } : null);
 G.records = createRecords(G);
 G.onContact = () => G.records.contact();
 G.interactions.push(() => Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5 || G.base.near('werkbank', p.pos.x, p.pos.z, 3.5) ? { label: 'Werkbank benutzen', run: () => G.upgrades.open() } : null);
@@ -305,7 +308,7 @@ function sunExposure() {
 }
 
 // ---------- HUD ----------
-let banner = 0, region = -1, sunVal = 0, sunTimer = 0, hudTimer = 0;
+let inCave = false, banner = 0, region = -1, sunVal = 0, sunTimer = 0, hudTimer = 0;
 function showBanner(title, sub) { $('bTitle').textContent = title; $('bSub').textContent = sub; $('banner').classList.add('on'); banner = 4.5; }
 const compass = $('strip');
 const marksEl = Array.from({ length: 12 }, () => { const e = document.createElement('span'); e.className = 'sig'; compass.appendChild(e); return e; });
@@ -356,6 +359,7 @@ function hud(dt) {
   $('hp').style.width = Math.max(0, save.hp) + '%';
   $('hunger').style.width = save.hunger + '%'; $('thirst').style.width = save.thirst + '%';
   $('temp').textContent = `Körper ${save.temp.toFixed(1)} °C · Luft ${Math.round(G.ambient ?? 20)} °C`;
+  $('solar').classList.toggle('dim', weapon.energy / weapon.max > 0.2 && weapon.heat < 0.6);
   G.hud?.();
   $('stats').textContent = `Tag ${save.day} · ${(save.dist / 1000).toFixed(2)} km gelaufen · ${save.seen.length}/${REGIONS.length} Regionen`;
 }
@@ -374,7 +378,7 @@ function frame(now) {
     if (focusHeld && weapon.venting <= 0 && weapon.cool <= 0 && weapon.energy >= 8) {
       chargeT = Math.min(1, chargeT + dt / 1.2);
     } else {
-      if (chargeT > 0.25 && !focusHeld) weapon.fire(camera, Math.min(chargeT, (weapon.energy - 4) / 26));
+      if (chargeT > 0.25 && !focusHeld) weapon.fire(camera, Math.min(chargeT, (weapon.energy - 3) / 20));
       chargeT = 0;
     }
     weapon.charge = chargeT;
@@ -384,6 +388,9 @@ function frame(now) {
     eco.update(dt, p.pos, sky.sunDir.y < -0.03, fireQueued || weapon.cool > 0.1 ? 90 : run ? 34 : 0, G.storm);
     survive(dt, sunVal, move);
     G.places.update(dt);
+    const cave = !!G.safeCave();
+    if (cave && !inCave) showBanner('Sichere Höhle', 'Hier kannst du schlafen');
+    inCave = cave;
     G.comms.update(dt, sunVal);
     G.records.update(dt);
     G.base.update(dt);

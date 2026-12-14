@@ -9,8 +9,8 @@ import { sfx } from './audio.js';
 export class Weapon {
   constructor(renderer, scene) {
     this.world3 = scene;
-    this.energy = 55; this.heat = 0; this.charge = 0; this.cool = 0; this.venting = 0;
-    this.max = 100; this.rate = 1; this.mode = 'puls';
+    this.energy = 500; this.heat = 0; this.charge = 0; this.cool = 0; this.venting = 0;
+    this.max = 500; this.rate = 1; this.mode = 'puls';
     this.kick = 0; this.sway = new THREE.Vector2(); this.open = 0; this.bob = 0;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.01, 10);
@@ -92,7 +92,7 @@ export class Weapon {
   vent() { if (this.venting <= 0 && this.heat > 0.15) { this.venting = 1.5; this.charge = 0; sfx.vent(); } }
   fire(cam, power) {
     if (this.venting > 0 || this.cool > 0) return false;
-    const cost = (4 + power * 26) * (this.mode === 'streu' ? 2.2 : this.mode === 'lanze' ? 1.6 : 1);
+    const cost = (3 + power * 20) * (this.mode === 'streu' ? 2.2 : this.mode === 'lanze' ? 1.6 : 1);
     if (this.energy < cost - 0.01) { sfx.empty(); this.cool = 0.25; return false; }
     this.energy -= cost;
     this.heat += 0.1 + power * 0.4;
@@ -155,7 +155,7 @@ export class Weapon {
     this.lastCam = cam.position;
     this.cool -= dt;
     this.charging = sun > 0.05 && this.energy < this.max;
-    this.energy = clamp(this.energy + sun * 2.4 * this.rate * dt, 0, this.max);
+    this.energy = clamp(this.energy + sun * 12 * this.rate * dt, 0, this.max);
     this.heat = Math.max(0, this.heat - dt * (this.venting > 0 ? 0.7 : 0.1));
     this.venting -= dt;
     this.updateShots(dt, world);
