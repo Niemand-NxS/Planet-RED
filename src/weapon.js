@@ -124,9 +124,9 @@ export class Weapon {
     const st = smooth(0, 1, this.stow);
     this.gun.visible = this.stow < 0.98;
     this.gun.position.set(
-      (narrow ? 0.07 : 0.135) + Math.sin(this.bob) * amp + this.sway.x + (Math.random() - 0.5) * shake,
-      -0.118 - Math.abs(Math.cos(this.bob)) * amp + this.sway.y + Math.sin(t * 1.4) * 0.0028 - v * 0.04 - run * 0.02,
-      -0.5 + this.kick * 0.05);
+      (narrow ? 0.085 : 0.16) + Math.sin(this.bob) * amp + this.sway.x + (Math.random() - 0.5) * shake,
+      -0.128 - Math.abs(Math.cos(this.bob)) * amp + this.sway.y + Math.sin(t * 1.4) * 0.0028 - v * 0.04 - run * 0.02,
+      -0.53 + this.kick * 0.05);
     this.gun.position.y -= st * 0.42; this.gun.position.x += st * 0.14;
     this.gun.rotation.set(this.kick * 0.09 + v * 0.35 + this.sway.y - run * 0.12, this.sway.x * 1.6 + 0.09 + run * 0.35, -v * 0.6 + this.sway.x);
     this.gun.rotation.x -= st * 1.0; this.gun.rotation.z -= st * 0.6;
