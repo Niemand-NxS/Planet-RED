@@ -11,6 +11,8 @@ import { createPanel } from './panel.js';
 import { createSurvival } from './survival.js';
 import { createWeather } from './weather.js';
 import { createBase } from './base.js';
+import { createPlaces } from './places.js';
+import { createUpgrades, MODES } from './upgrades.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -28,12 +30,12 @@ const camera = new THREE.PerspectiveCamera(74, 1, 0.1, 4000);
 camera.rotation.order = 'YXZ';
 const world = new World(scene), sky = new Sky(scene), weapon = new Weapon(renderer, scene), site = buildSite(scene);
 const baseNear = world.near.bind(world);
-world.near = (x, z) => baseNear(x, z).concat(site.colliders, G.base?.colliders() || []);
+world.near = (x, z) => baseNear(x, z).concat(site.colliders, G.base?.colliders() || [], G.places?.walls() || []);
 
 // ---------- Speichern ----------
 const KEY = 'planet-red-save-1';
 const fresh = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0.33, day: 1, energy: 55, dist: 0, seen: [0], log: false,
-  hp: 100, hunger: 90, thirst: 85, temp: 37, thermo: 0, structures: [], inv: { ration: 2, wasser: 2 }, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0 } });
+  looted: [], visited: [], logs: [], blueprints: [], parts: [], mined: {}, hp: 100, hunger: 90, thirst: 85, temp: 37, thermo: 0, structures: [], inv: { ration: 2, wasser: 2 }, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0, crates: 0 } });
 function load() { try { const f = fresh(), s = { ...f, ...JSON.parse(localStorage.getItem(KEY)) }; s.stats = { ...f.stats, ...s.stats }; return s; } catch { return fresh(); } }
 let save = load();
 let quality = (() => { try { return localStorage.getItem('planet-red-q'); } catch { return null; } })() || (touch ? 'mittel' : 'hoch');
@@ -89,6 +91,12 @@ G.nearFire = () => !!G.base.near('lager', p.pos.x, p.pos.z, 7);
 G.sheltered = () => !!(G.base.near('lager', p.pos.x, p.pos.z, 3) || G.indoors?.());
 G.respawn = () => { const c = [...save.structures].reverse().find((s) => s.t === 'lager'); return c ? { x: c.x + 3, z: c.z, label: 'in deinem letzten Lager' } : null; };
 const survive = createSurvival(G);
+G.persist = () => persist();
+Object.assign(G.ITEMS, { schrott: 'Schrott', schaltkreis: 'Schaltkreis', antennenkern: 'Antennenkern', phasenplatte: 'Phasenplatte', verstaerker: 'Signalverstärker' });
+G.places = createPlaces(scene, G);
+G.indoors = () => G.places.indoors();
+G.upgrades = createUpgrades(G);
+G.interactions.push(() => Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5 || G.base.near('werkbank', p.pos.x, p.pos.z, 3.5) ? { label: 'Werkbank benutzen', run: () => G.upgrades.open() } : null);
 G.interactions.push(() => G.base.near('lager', p.pos.x, p.pos.z, 4) ? { label: 'Schlafen', hold: 1, run: () => { G.sleep(); persist(); } } : null);
 function apply(s) {
   p.pos.set(s.x, height(s.x, s.z), s.z); p.yaw = s.yaw; p.pitch = s.pitch; p.vx = p.vz = p.vy = 0;
@@ -98,7 +106,7 @@ function persist() {
   Object.assign(save, { x: p.pos.x, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, energy: weapon.energy });
   try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {}
 }
-apply(save); G.base.load();
+apply(save); G.base.load(); G.upgrades.apply(); weapon.energy = save.energy;
 
 function setQuality(q) {
   quality = q;
@@ -138,7 +146,7 @@ function pause() {
 }
 $('start').onclick = start;
 $('new').onclick = () => {
-  if ($('new').dataset.sure) { save = fresh(); apply(save); eco.clear(); G.base.load(); G.weather.reset(); persist(); $('new').textContent = 'Neu stranden'; delete $('new').dataset.sure; start(); }
+  if ($('new').dataset.sure) { save = fresh(); apply(save); eco.clear(); G.places.reset(); G.base.load(); G.upgrades.apply(); G.weather.reset(); persist(); $('new').textContent = 'Neu stranden'; delete $('new').dataset.sure; start(); }
   else { $('new').dataset.sure = 1; $('new').textContent = 'Spielstand löschen? Nochmal tippen'; }
 };
 document.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => setQuality(b.dataset.q)));
@@ -151,6 +159,8 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'Space') { jumpQueued = true; e.preventDefault(); }
   if (e.code === 'KeyR') weapon.vent();
+  if (e.code === 'KeyQ') G.places.scan();
+  if (e.code === 'KeyV') G.upgrades.cycle();
   if (e.code === 'KeyE' && !e.repeat) interact(true);
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyE') interact(false); });
@@ -196,6 +206,8 @@ hold('bFire', () => { fireHeld = true; fireQueued = true; }, () => (fireHeld = f
 hold('bFocus', () => (focusHeld = true), () => (focusHeld = false));
 hold('bJump', () => (jumpQueued = true));
 $('bPause').onclick = pause;
+$('bScan').onclick = () => G.places.scan();
+$('bMode').onclick = () => G.upgrades.cycle();
 $('bBag').onclick = () => running && G.openBag();
 hold('prompt', () => interact(true), () => interact(false));
 
@@ -280,6 +292,7 @@ function sunExposure() {
 let banner = 0, region = -1, sunVal = 0, sunTimer = 0, hudTimer = 0;
 function showBanner(title, sub) { $('bTitle').textContent = title; $('bSub').textContent = sub; $('banner').classList.add('on'); banner = 4.5; }
 const compass = $('strip');
+const marksEl = Array.from({ length: 12 }, () => { const e = document.createElement('span'); e.className = 'sig'; compass.appendChild(e); return e; });
 const MARKS = [['N', 0], ['NO', 45], ['O', 90], ['SO', 135], ['S', 180], ['SW', 225], ['W', 270], ['NW', 315], ['▲', null]].map(([t, a]) => {
   const e = document.createElement('span'); e.textContent = t; if (a === null) e.className = 'pod'; compass.appendChild(e); return { e, a };
 });
@@ -292,7 +305,22 @@ function hud(dt) {
     m.e.style.display = Math.abs(diff) < 62 ? '' : 'none';
     m.e.style.left = 50 + diff / 1.3 + '%';
   }
+  const marks = G.places.marks();
+  let nearest = '';
+  marksEl.forEach((el, i) => {
+    const m = marks[i];
+    if (!m) return (el.style.display = 'none');
+    const a = Math.atan2(m.x - p.pos.x, -(m.z - p.pos.z)) * 180 / Math.PI, diff = ((a - head) % 360 + 540) % 360 - 180;
+    const d = Math.round(Math.hypot(m.x - p.pos.x, m.z - p.pos.z));
+    el.style.display = Math.abs(diff) < 62 ? '' : 'none';
+    el.style.left = 50 + diff / 1.3 + '%';
+    el.textContent = m.foe ? '•' : m.part ? '✦' : m.done ? '◇' : '◆';
+    el.classList.toggle('foe', !!m.foe);
+    if (Math.abs(diff) < 6 && !nearest) nearest = `${m.name} · ${d} m`;
+  });
+  $('target').textContent = nearest;
   if ((hudTimer -= dt) > 0) return;
+  $('mode').textContent = MODES[weapon.mode];
   hudTimer = 0.12;
   $('energy').style.width = (weapon.energy / weapon.max) * 100 + '%';
   $('heat').style.width = weapon.heat * 100 + '%';
@@ -339,6 +367,8 @@ function frame(now) {
     const run = move > 7;
     eco.update(dt, p.pos, sky.sunDir.y < -0.03, fireQueued || weapon.cool > 0.1 ? 90 : run ? 34 : 0, G.storm);
     survive(dt, sunVal, move);
+    G.places.update(dt);
+    save.play = (save.play || 0) + dt;
     G.weather.update(dt, elapsed, camera.position, sky.sunDir.y);
     G.storm = G.weather.kind === 'sturm' && G.weather.power > 0.4;
     G.update?.(dt, sunVal);
@@ -358,7 +388,8 @@ function frame(now) {
   world.update(p.pos.x, p.pos.z, world.chunks.size < 40 ? 24 : 6);
   sky.update(save.time, camera.position, elapsed, running ? dt : 0, (12 / world.radius) * G.weather.fog);
   sky.sun.intensity *= G.weather.kind === 'sturm' ? 1 - G.weather.power * 0.75 : 1;
-  if ((sunTimer -= dt) < 0) { sunTimer = 0.2; sunVal = sunExposure() * (G.weather?.sun ?? 1); }
+  if ((sunTimer -= dt) < 0) { sunTimer = 0.2; sunVal = G.places.indoors() ? 0 : sunExposure() * (G.weather?.sun ?? 1); }
+  if (G.places.indoors()) { sky.hemi.intensity *= 0.3; sky.sun.intensity *= 0.3; }
   weapon.update(running ? dt : 0, elapsed, camera, world, sunVal, move, look, sky);
   look.x = look.y = 0;
   updateAudio(elapsed, p.pos.y, chargeT);

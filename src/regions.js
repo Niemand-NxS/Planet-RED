@@ -1,5 +1,6 @@
 // Regionen: Zellen auf grobem Raster, weich überblendet. Höhe + Farbe je Region.
 import { noise, fbm, hash, smooth, lerp, clamp } from './noise.js';
+import { poisNear, TYPES } from './poi.js';
 
 export const CELL = 2200;
 const rgb = (h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]
@@ -88,13 +89,32 @@ export function weights(x, z) {
   return W;
 }
 
-export function height(x, z) {
+function raw(x, z) {
   const w = weights(x, z);
   let h = 0;
   for (let k = 0; k < REGIONS.length; k++) if (w[k] > 0.001) h += w[k] * REGIONS[k].height(x, z);
   // ebener Absturzplatz am Start
   const d = Math.hypot(x, z);
   if (d < 45) h = lerp(14, h, smooth(10, 45, d));
+  return h;
+}
+
+// Orte ebnen ihren Bauplatz ein; unterirdische Anlagen heben eine Grube samt Rampe aus
+const padH = new Map();
+export function height(x, z) {
+  let h = raw(x, z);
+  for (const q of poisNear(x, z, 48)) {
+    const dx = x - q.x, dz = z - q.z, bunker = q.type === 'anlage', R = TYPES[q.type].pad;
+    const d = Math.hypot(dx, bunker ? dz - 4 : dz);
+    if (d > R + 18) continue;
+    let base = padH.get(q.id);
+    if (base === undefined) padH.set(q.id, (base = raw(q.x, q.z + (bunker ? 22 : 0))));
+    h = lerp(base, h, smooth(R, R + 18, d));
+    if (bunker && Math.abs(dx) < 7 && dz > -14 && dz < 16) {
+      const floor = base - 6 * (dz < 0 ? 1 : 1 - dz / 16);
+      if (Math.abs(dx) < (dz < 0 ? 7 : 4.2)) h = Math.min(h, floor);
+    }
+  }
   return h;
 }
 

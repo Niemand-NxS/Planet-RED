@@ -48,6 +48,9 @@ button:hover{background:rgba(238,227,211,.1)}
 #bFocus{right:calc(116px + env(safe-area-inset-right));bottom:34px;width:62px;height:62px}
 #bJump{right:calc(26px + env(safe-area-inset-right));bottom:170px;width:56px;height:56px}
 #bBag{right:58px;top:calc(10px + env(safe-area-inset-top));width:54px;height:36px;border-radius:18px}
+#bScan{right:120px;top:calc(56px + env(safe-area-inset-top));width:48px;height:36px;border-radius:18px}
+#bMode{right:56px;top:calc(56px + env(safe-area-inset-top));width:58px;height:36px;border-radius:18px}
+#target{margin-top:16px;font-size:12px;color:#e8c79c}#strip span.sig{top:20px;color:#e8c79c}#strip span.sig.foe{color:#d4715a}
 #bPause{right:12px;top:calc(10px + env(safe-area-inset-top));width:36px;height:36px}
 #stick{position:fixed;display:none;width:110px;height:110px;margin:-55px;border:1px solid rgba(238,227,211,.35);border-radius:50%;pointer-events:none}
 #stick i{position:absolute;left:33px;top:33px;width:42px;height:42px;border-radius:50%;background:rgba(238,227,211,.35)}
@@ -55,12 +58,12 @@ button:hover{background:rgba(238,227,211,.1)}
 <canvas id="c"></canvas>
 <div id="hud" hidden>
   <div id="cross"></div>
-  <div id="comp"><div id="strip"></div><div id="info"><span id="clock"></span><span id="dist"></span></div></div>
-  <div id="gun">VITAL<div class="bar v"><i id="hp"></i></div>NAHRUNG<div class="bar h2"><i id="hunger"></i></div>WASSER<div class="bar w"><i id="thirst"></i></div><div id="temp"></div>SOLARKERN<div class="bar"><i id="energy"></i></div><div class="bar h"><i id="heat"></i></div><span id="state"></span></div>
+  <div id="comp"><div id="strip"></div><div id="info"><span id="clock"></span><span id="dist"></span></div><div id="target"></div></div>
+  <div id="gun">VITAL<div class="bar v"><i id="hp"></i></div>NAHRUNG<div class="bar h2"><i id="hunger"></i></div>WASSER<div class="bar w"><i id="thirst"></i></div><div id="temp"></div>SOLARKERN · <span id="mode">Puls</span><div class="bar"><i id="energy"></i></div><div class="bar h"><i id="heat"></i></div><span id="state"></span></div>
   <div id="banner"><div id="bTitle"></div><div id="bSub"></div></div>
   <button id="prompt" hidden><span id="pLabel"></span><i id="pBar"></i></button>
   <div id="toast"></div><div id="vign"></div>
-  <button class="tb" id="bFire">Feuer</button><button class="tb" id="bFocus">Fokus</button><button class="tb" id="bJump">Sprung</button><button class="tb" id="bPause">II</button><button class="tb" id="bBag">Tasche</button>
+  <button class="tb" id="bFire">Feuer</button><button class="tb" id="bFocus">Fokus</button><button class="tb" id="bJump">Sprung</button><button class="tb" id="bPause">II</button><button class="tb" id="bBag">Tasche</button><button class="tb" id="bScan">Scan</button><button class="tb" id="bMode">Modus</button>
 </div>
 <div id="stick"><i></i></div>
 <div id="fade"></div>
@@ -79,7 +82,7 @@ button:hover{background:rgba(238,227,211,.1)}
   <button id="start">Aufwachen</button>
   <button id="new">Neu stranden</button>
   <div class="row">Grafik <button data-q="niedrig">Niedrig</button><button data-q="mittel">Mittel</button><button data-q="hoch">Hoch</button></div>
-  <div id="keys"><span class="k">WASD laufen · Shift rennen · Leertaste springen · Linksklick Puls · Rechtsklick halten Fokusschuss · R entlüften · E benutzen · I Rucksack · Esc Pause</span><span class="t">Links wischen zum Laufen (ganz durchdrücken: rennen), rechts umsehen. Fokus halten und loslassen für den starken Schuss.</span></div>
+  <div id="keys"><span class="k">WASD laufen · Shift rennen · Leertaste springen · Linksklick Puls · Rechtsklick halten Fokusschuss · R entlüften · E benutzen · I Rucksack · Q Scanner · V Schussmodus · Esc Pause</span><span class="t">Links wischen zum Laufen (ganz durchdrücken: rennen), rechts umsehen. Fokus halten und loslassen für den starken Schuss.</span></div>
   <div id="stats" style="font-size:12px;color:#a2968a"></div>
 </div>
 <script>/*BUNDLE*/</script>

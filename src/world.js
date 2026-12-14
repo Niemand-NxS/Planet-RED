@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { height, color, weights } from './regions.js';
 import { hash, noise, fbm } from './noise.js';
+import { poisNear } from './poi.js';
 
 export const CHUNK = 128;
 
@@ -164,7 +165,7 @@ export class World {
     for (let i = 0; i < 46; i++) {
       const r = (s) => hash(cx * 97 + i, cz * 89 - i, 100 + s);
       const x = (cx + r(1)) * CHUNK, z = (cz + r(2)) * CHUNK;
-      if (Math.hypot(x, z) < 40) continue;
+      if (Math.hypot(x, z) < 40 || poisNear(x, z, 30).length) continue;
       const w = weights(x, z);
       let reg = 0, acc = 0; const pick = r(3);
       for (let k = 0; k < w.length; k++) { acc += w[k]; if (pick <= acc) { reg = k; break; } }
