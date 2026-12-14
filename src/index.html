@@ -31,7 +31,7 @@ button:hover{background:rgba(238,227,211,.1)}
 #bTitle{font-size:clamp(22px,4vw,34px);font-weight:300;letter-spacing:.3em;text-transform:uppercase}#bSub{font-size:12px;letter-spacing:.2em}
 #prompt{position:absolute;left:50%;top:60%;transform:translateX(-50%);pointer-events:auto;background:rgba(20,12,9,.7)}
 #prompt i{position:absolute;left:0;bottom:0;height:3px;background:#d9974f;width:0}
-#toast{position:absolute;width:100%;text-align:center;top:68%;opacity:0;transition:opacity .4s;font-size:13px}
+#toast{position:absolute;pointer-events:none;width:100%;text-align:center;top:68%;opacity:0;transition:opacity .4s;font-size:13px}
 #vign{position:absolute;inset:0;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,transparent 45%,rgba(120,20,8,.85));z-index:-1}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
 #panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,94vw);max-height:88vh;display:flex;flex-direction:column;background:rgba(24,16,12,.97);border-left:3px solid #a4502a;z-index:4}
@@ -48,9 +48,8 @@ button:hover{background:rgba(238,227,211,.1)}
 #bFocus{right:calc(116px + env(safe-area-inset-right));bottom:34px;width:62px;height:62px}
 #bJump{right:calc(26px + env(safe-area-inset-right));bottom:170px;width:56px;height:56px}
 #bBag{right:58px;top:calc(10px + env(safe-area-inset-top));width:54px;height:36px;border-radius:18px}
-#bScan{right:120px;top:calc(56px + env(safe-area-inset-top));width:48px;height:36px;border-radius:18px}
-#bMode{right:56px;top:calc(56px + env(safe-area-inset-top));width:58px;height:36px;border-radius:18px}
-#signal{font-size:13px;letter-spacing:.2em;color:#e8c79c}#target{margin-top:16px;font-size:12px;color:#e8c79c}#strip span.sig{top:20px;color:#e8c79c}#strip span.sig.foe{color:#d4715a}
+#target{margin-top:16px;font-size:12px;color:#e8c79c}#strip span.sig{top:20px;color:#e8c79c}#strip span.sig.foe{color:#d4715a}
+.touch #comp,.touch #gun{pointer-events:auto}
 #bPause{right:12px;top:calc(10px + env(safe-area-inset-top));width:36px;height:36px}
 #stick{position:fixed;display:none;width:110px;height:110px;margin:-55px;border:1px solid rgba(238,227,211,.35);border-radius:50%;pointer-events:none}
 #stick i{position:absolute;left:33px;top:33px;width:42px;height:42px;border-radius:50%;background:rgba(238,227,211,.35)}
@@ -63,7 +62,7 @@ button:hover{background:rgba(238,227,211,.1)}
   <div id="banner"><div id="bTitle"></div><div id="bSub"></div></div>
   <button id="prompt" hidden><span id="pLabel"></span><i id="pBar"></i></button>
   <div id="toast"></div><div id="vign"></div>
-  <button class="tb" id="bFire">Feuer</button><button class="tb" id="bFocus">Fokus</button><button class="tb" id="bJump">Sprung</button><button class="tb" id="bPause">II</button><button class="tb" id="bBag">Tasche</button><button class="tb" id="bScan">Scan</button><button class="tb" id="bMode">Modus</button>
+  <button class="tb" id="bFire">Feuer</button><button class="tb" id="bFocus">Fokus</button><button class="tb" id="bJump">Sprung</button><button class="tb" id="bPause">II</button><button class="tb" id="bBag">Tasche</button>
 </div>
 <div id="stick"><i></i></div>
 <div id="fade"></div>
@@ -81,8 +80,9 @@ button:hover{background:rgba(238,227,211,.1)}
   <p>Das Landemodul ist zerstört. Deine Crew ist über dir und kann dich nicht hören.</p>
   <button id="start">Aufwachen</button>
   <button id="new">Neu stranden</button>
+  <div class="row"><button id="bStats">Statistik &amp; Herausforderung</button><button id="bSave">Spielstand-Code</button></div>
   <div class="row">Grafik <button data-q="niedrig">Niedrig</button><button data-q="mittel">Mittel</button><button data-q="hoch">Hoch</button></div>
-  <div id="keys"><span class="k">WASD laufen · Shift rennen · Leertaste springen · Linksklick Puls · Rechtsklick halten Fokusschuss · R entlüften · E benutzen · I Rucksack · Q Scanner · V Schussmodus · Esc Pause</span><span class="t">Links wischen zum Laufen (ganz durchdrücken: rennen), rechts umsehen. Fokus halten und loslassen für den starken Schuss.</span></div>
+  <div id="keys"><span class="k">WASD laufen · Shift rennen · Leertaste springen · Linksklick Puls · Rechtsklick halten Fokusschuss · R entlüften · E benutzen · I Rucksack · Q Scanner · V Schussmodus · Esc Pause</span><span class="t">Links wischen zum Laufen (ganz durchdrücken: rennen), rechts umsehen. Fokus halten und loslassen für den starken Schuss. Kompass antippen: Scanner. Anzeigen links antippen: Schussmodus.</span></div>
   <div id="stats" style="font-size:12px;color:#a2968a"></div>
 </div>
 <script>/*BUNDLE*/</script>

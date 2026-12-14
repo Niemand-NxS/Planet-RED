@@ -13,6 +13,7 @@ import { createWeather } from './weather.js';
 import { createBase } from './base.js';
 import { createPlaces } from './places.js';
 import { createComms } from './comms.js';
+import { createRecords, encode, decode } from './records.js';
 import { createUpgrades, MODES } from './upgrades.js';
 
 const $ = (id) => document.getElementById(id);
@@ -84,7 +85,7 @@ G.interactions.push(() => {
 let fadeV = 0;
 G.fade = () => (fadeV = 1);
 G.panel = createPanel(() => { running = false; keys.clear(); fireHeld = focusHeld = false; holding = null; document.exitPointerLock?.(); },
-  () => { running = true; persist(); if (!touch) $('c').requestPointerLock?.()?.catch?.(() => {}); });
+  () => { if (!$('menu').hidden) return; running = true; persist(); if (!touch) $('c').requestPointerLock?.()?.catch?.(() => {}); });
 G.base = createBase(scene, G);
 G.weather = createWeather(scene, G);
 G.build = (t) => G.base.place(t);
@@ -98,6 +99,8 @@ G.places = createPlaces(scene, G);
 G.indoors = () => G.places.indoors();
 G.upgrades = createUpgrades(G);
 G.comms = createComms(G);
+G.records = createRecords(G);
+G.onContact = () => G.records.contact();
 G.interactions.push(() => Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5 || G.base.near('werkbank', p.pos.x, p.pos.z, 3.5) ? { label: 'Werkbank benutzen', run: () => G.upgrades.open() } : null);
 G.interactions.push(() => G.base.near('lager', p.pos.x, p.pos.z, 4) ? { label: 'Schlafen', hold: 1, run: () => { G.sleep(); persist(); } } : null);
 function apply(s) {
@@ -147,6 +150,17 @@ function pause() {
   $('menu').hidden = false; $('start').textContent = 'Weiter';
 }
 $('start').onclick = start;
+$('bStats').onclick = () => G.panel.show(() => ({ title: 'Statistik', sections: G.records.sections() }));
+$('bSave').onclick = () => {
+  persist();
+  G.panel.show(() => ({ title: 'Spielstand', note: 'Zum Sichern oder Übertragen auf ein anderes Gerät', sections: [{ rows: [
+    { name: 'Code kopieren', info: 'Legt den aktuellen Spielstand in die Zwischenablage.', action: 'Kopieren', run: () => { const c = encode(save); navigator.clipboard?.writeText(c).then(() => toast('Kopiert'), () => prompt('Code kopieren:', c)) ?? prompt('Code kopieren:', c); } },
+    { name: 'Code laden', info: 'Ersetzt den aktuellen Spielstand.', action: 'Einfügen', run: () => {
+      const c = prompt('Spielstand-Code einfügen:'); if (!c) return;
+      try { save = { ...fresh(), ...decode(c) }; apply(save); eco.clear(); G.places.reset(); G.comms.reset(); G.base.load(); G.upgrades.apply(); weapon.energy = save.energy; persist(); G.panel.close(); }
+      catch { alert('Der Code ist ungültig.'); } } },
+  ] }] }));
+};
 $('new').onclick = () => {
   if ($('new').dataset.sure) { save = fresh(); apply(save); eco.clear(); G.places.reset(); G.comms.reset(); G.base.load(); G.upgrades.apply(); G.weather.reset(); persist(); $('new').textContent = 'Neu stranden'; delete $('new').dataset.sure; start(); }
   else { $('new').dataset.sure = 1; $('new').textContent = 'Spielstand löschen? Nochmal tippen'; }
@@ -208,8 +222,8 @@ hold('bFire', () => { fireHeld = true; fireQueued = true; }, () => (fireHeld = f
 hold('bFocus', () => (focusHeld = true), () => (focusHeld = false));
 hold('bJump', () => (jumpQueued = true));
 $('bPause').onclick = pause;
-$('bScan').onclick = () => G.places.scan();
-$('bMode').onclick = () => G.upgrades.cycle();
+$('comp').onclick = () => touch && running && G.places.scan();
+$('gun').onclick = () => touch && running && G.upgrades.cycle();
 $('bBag').onclick = () => running && G.openBag();
 hold('prompt', () => interact(true), () => interact(false));
 
@@ -371,6 +385,7 @@ function frame(now) {
     survive(dt, sunVal, move);
     G.places.update(dt);
     G.comms.update(dt, sunVal);
+    G.records.update(dt);
     G.base.update(dt);
     save.play = (save.play || 0) + dt;
     G.weather.update(dt, elapsed, camera.position, sky.sunDir.y);
