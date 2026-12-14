@@ -1,11 +1,11 @@
 // Solarwaffe: Viewmodel, Animationen, Ladung, Hitze, Geschosse
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { height } from './regions.js';
 import { clamp, lerp, smooth } from './noise.js';
 import { sfx } from './audio.js';
 import { buildHands } from './hands.js';
+import { buildPistol } from './pistol.js';
 
 export class Weapon {
   constructor(renderer, scene) {
@@ -35,48 +35,10 @@ export class Weapon {
     this.si = 0;
   }
   build() {
-    const M = (color, metalness, roughness) => new THREE.MeshStandardMaterial({ color, metalness, roughness, envMapIntensity: 0.55 });
-    const shell = M(0xb9ae9c, 0.35, 0.48), dark = M(0x26262a, 0.75, 0.38), brass = M(0xa9813f, 0.95, 0.3),
-      cell = M(0x1c2740, 0.8, 0.18);
     this.gun = new THREE.Group();
-    const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = this.gun) => {
-      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m;
-    };
-    const B = (w, h, d, r = 0.008) => new RoundedBoxGeometry(w, h, d, 3, r);
-    const C = (a, b, l, s = 24) => new THREE.CylinderGeometry(a, b, l, s).rotateX(Math.PI / 2);
-    // Gehäuse
-    add(B(0.09, 0.075, 0.2, 0.02), shell, 0, 0, 0.09);
-    add(B(0.094, 0.022, 0.21), dark, 0, -0.035, 0.09);
-    add(B(0.075, 0.06, 0.13, 0.018), shell, 0, -0.008, 0.245, 0.12);
-    add(B(0.035, 0.11, 0.05, 0.012), dark, 0, -0.095, 0.14, -0.3);
-    add(B(0.05, 0.03, 0.2), dark, 0, -0.04, -0.14);
-    // Lauf
-    add(C(0.02, 0.024, 0.3), dark, 0, 0, -0.2);
-    for (let i = 0; i < 5; i++) add(new THREE.TorusGeometry(0.029, 0.0055, 8, 28), i % 2 ? dark : brass, 0, 0, -0.16 - i * 0.045);
-    add(C(0.034, 0.029, 0.05), shell, 0, 0, -0.375);
-    add(C(0.016, 0.016, 0.012), M(0x0a0806, 0.2, 0.9), 0, 0, -0.398);
-    for (const s of [-1, 1]) {
-      add(B(0.006, 0.012, 0.27, 0.002), brass, s * 0.032, 0.022, -0.22);
-      for (let i = 0; i < 4; i++) add(B(0.004, 0.028, 0.012, 0.001), dark, s * 0.047, 0.004, 0.11 + i * 0.022);
-    }
-    // Solarkern im Käfig
-    this.coreMat = new THREE.MeshStandardMaterial({ color: 0x3a1c08, emissive: 0xff9a3c, roughness: 0.25 });
-    this.core = add(new THREE.IcosahedronGeometry(0.027, 2), this.coreMat, 0, 0.062, -0.015);
-    this.rings = [0, 1].map((i) => add(new THREE.TorusGeometry(0.037 + i * 0.006, 0.0028, 6, 40), brass, 0, 0.062, -0.015));
-    add(B(0.07, 0.012, 0.07), dark, 0, 0.035, -0.015);
-    // Ausklappbare Kollektoren
-    this.vanes = [-1, 1].map((s) => {
-      const p = new THREE.Group(); p.position.set(s * 0.045, 0.03, 0.04); this.gun.add(p);
-      add(B(0.062, 0.005, 0.15, 0.002), brass, s * 0.031, 0, 0, 0, 0, 0, p);
-      for (let i = 0; i < 4; i++) add(B(0.052, 0.003, 0.031, 0.001), cell, s * 0.031, 0.0035, -0.054 + i * 0.036, 0, 0, 0, p);
-      p.userData.s = s; return p;
-    });
-    // Anzeige: 8 Energiesegmente
-    this.segs = Array.from({ length: 8 }, (_, i) => add(B(0.004, 0.009, 0.015, 0.001),
-      new THREE.MeshStandardMaterial({ color: 0x1a120a, emissive: 0xd98a3a }), -0.047, 0.022, 0.175 - i * 0.02));
+    buildPistol(this);
     buildHands(this.gun);
     this.scene.add(this.gun);
-    this.muzzle = new THREE.Object3D(); this.muzzle.position.z = -0.41; this.gun.add(this.muzzle);
   }
   vent() { if (this.venting <= 0 && this.heat > 0.15) { this.venting = 1.5; this.charge = 0; sfx.vent(); } }
   fire(cam, power) {
@@ -162,18 +124,15 @@ export class Weapon {
     const st = smooth(0, 1, this.stow);
     this.gun.visible = this.stow < 0.98;
     this.gun.position.set(
-      (narrow ? 0.1 : 0.2) + Math.sin(this.bob) * amp + this.sway.x + (Math.random() - 0.5) * shake,
-      -0.165 - Math.abs(Math.cos(this.bob)) * amp + this.sway.y + Math.sin(t * 1.4) * 0.0028 - v * 0.04 - run * 0.02,
-      -0.6 + this.kick * 0.045);
+      (narrow ? 0.07 : 0.135) + Math.sin(this.bob) * amp + this.sway.x + (Math.random() - 0.5) * shake,
+      -0.118 - Math.abs(Math.cos(this.bob)) * amp + this.sway.y + Math.sin(t * 1.4) * 0.0028 - v * 0.04 - run * 0.02,
+      -0.5 + this.kick * 0.05);
     this.gun.position.y -= st * 0.42; this.gun.position.x += st * 0.14;
-    this.gun.rotation.set(this.kick * 0.09 + v * 0.35 + this.sway.y - run * 0.12, this.sway.x * 1.6 + 0.04 + run * 0.35, -v * 0.6 + this.sway.x);
+    this.gun.rotation.set(this.kick * 0.09 + v * 0.35 + this.sway.y - run * 0.12, this.sway.x * 1.6 + 0.09 + run * 0.35, -v * 0.6 + this.sway.x);
     this.gun.rotation.x -= st * 1.0; this.gun.rotation.z -= st * 0.6;
-    this.vanes.forEach((p) => { p.rotation.z = p.userData.s * lerp(-1.25, 0.12, Math.max(this.open, v)); });
+    this.vanes.forEach((p) => { p.rotation.z = p.userData.s * lerp(-1.55, -0.75, Math.max(this.open, v)); });
     const e = this.energy / this.max;
-    this.coreMat.emissiveIntensity = 0.1 + e * 1.3 + this.charge * 2.2 + (this.charging ? Math.sin(t * 5) * 0.2 : 0);
-    this.core.scale.setScalar(0.75 + e * 0.25 + this.charge * 0.25);
-    this.rings[0].rotation.set(t * (0.5 + this.charge * 9), t * 0.3, 0);
-    this.rings[1].rotation.set(0, t * (0.7 + this.charge * 7), t * 0.4);
+    this.coreMat.emissiveIntensity = 0.08 + e * 0.75 + this.charge * 1.8 + (this.charging ? Math.sin(t * 5) * 0.12 : 0);
     this.segs.forEach((s, i) => { s.material.emissiveIntensity = e * 8 > i + 0.3 ? 1.1 : 0; });
     // Licht der Spielwelt in Kamerakoordinaten übernehmen
     const inv = cam.quaternion.clone().invert();
