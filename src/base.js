@@ -21,6 +21,36 @@ export const BUILDINGS = {
     add(g, new THREE.IcosahedronGeometry(0.2, 1), mats.lamp, 0, 0.36, 2.6);
     const l = new THREE.PointLight(0xffa255, 14, 16, 1.7); l.position.set(0, 1, 2.6); g.add(l);
   } },
+  generator: { name: 'Solargenerator', r: 1.8, cost: { schrott: 5, schaltkreis: 2, kristall: 1 }, info: 'Speichert Sonnenstrom, lädt die Waffe auch nachts. Versorgt Geschütz und Antenne.', make(g) {
+    add(g, box(1.4, 0.9, 1), mats.hull, 0, 0.45, 0); add(g, box(1.45, 0.14, 1.05), mats.orange, 0, 0.75, 0);
+    add(g, cyl(0.07, 0.09, 1.6), mats.dark, 0, 1.6, 0);
+    for (const s of [-1, 1]) add(g, box(1.6, 0.06, 1.1), mats.cell, s * 0.86, 2.35, 0, -0.5, 0, s * 0.06);
+  } },
+  lagerkiste: { name: 'Ressourcenlager', r: 1.2, cost: { schrott: 4 }, info: 'Lagert Vorräte außerhalb des Rucksacks.', make(g) {
+    for (const [x, y] of [[-0.55, 0.35], [0.55, 0.35], [0, 1.02]]) { add(g, box(1, 0.66, 0.8), mats.hull, x, y, 0); add(g, box(1.03, 0.1, 0.83), mats.dark, x, y + 0.1, 0); }
+  } },
+  schlafmodul: { name: 'Schlafmodul', r: 2.2, cost: { schrott: 6, panzer: 4 }, info: 'Geschlossener Schutzraum gegen Wetter. Rücksetzpunkt.', make(g) {
+    add(g, cyl(1.3, 1.3, 2.8, 14), mats.hull, 0, 1.2, 0, 0, 0, Math.PI / 2);
+    for (const x of [-1.1, 0, 1.1]) add(g, new THREE.TorusGeometry(1.32, 0.08, 6, 24), mats.dark, x, 1.2, 0, 0, Math.PI / 2);
+    add(g, box(0.9, 1.5, 0.15), mats.dark, 0, 0.85, 1.28); add(g, box(0.5, 0.1, 0.06), mats.lamp, 0, 1.75, 1.33);
+  } },
+  werkbank: { name: 'Werkbank', r: 1.3, cost: { schrott: 5, schaltkreis: 1 }, info: 'Verbesserungen auch fern der Kapsel.', make(g) {
+    add(g, box(2, 0.12, 0.9), mats.hull, 0, 0.95, 0);
+    for (const x of [-0.85, 0.85]) add(g, box(0.14, 0.95, 0.8), mats.dark, x, 0.47, 0);
+    add(g, box(0.5, 0.3, 0.3), mats.orange, -0.5, 1.16, 0); add(g, cyl(0.04, 0.04, 0.9), mats.dark, 0.7, 1.4, -0.2, 0, 0, 0.5); add(g, box(0.2, 0.08, 0.2), mats.lamp, 0.48, 1.8, -0.2);
+  } },
+  geschuetz: { name: 'Verteidigungsgeschütz', r: 1, cost: { schrott: 5, schaltkreis: 3, kristall: 2 }, info: 'Schießt auf Kreaturen. Braucht einen Generator in 30 m.', make(g) {
+    add(g, cyl(0.5, 0.75, 0.5, 8), mats.dark, 0, 0.25, 0); add(g, cyl(0.16, 0.2, 1), mats.hull, 0, 0.9, 0);
+    const head = new THREE.Group(); head.name = 'head'; head.position.y = 1.55; g.add(head);
+    add(head, box(0.6, 0.4, 0.7), mats.hull, 0, 0, 0); add(head, cyl(0.07, 0.09, 1), mats.dark, 0, 0, 0.75, Math.PI / 2);
+    add(head, new THREE.IcosahedronGeometry(0.14, 1), mats.lamp, 0, 0.28, -0.1);
+  } },
+  antenne: { name: 'Kommunikationsanlage', r: 2.4, cost: { schrott: 10, schaltkreis: 5, antennenkern: 1, phasenplatte: 1, verstaerker: 1 }, info: 'Stellt den Kontakt zur Crew her. Braucht einen Generator in 30 m.', make(g) {
+    for (let i = 0; i < 3; i++) { const a = i * 2.094; add(g, cyl(0.07, 0.1, 6.4), mats.dark, Math.cos(a) * 0.9, 3, Math.sin(a) * 0.9, Math.sin(a) * 0.29, 0, -Math.cos(a) * 0.29); }
+    for (const y of [2, 4]) add(g, new THREE.TorusGeometry(0.9 - y * 0.13, 0.05, 6, 3), mats.orange, 0, y, 0, Math.PI / 2);
+    add(g, new THREE.SphereGeometry(2.2, 28, 10, 0, 6.29, 0, 0.95), mats.cloth, 0, 8, 0, Math.PI + 0.5);
+    add(g, cyl(0.04, 0.04, 2), mats.dark, 0, 6.8, 0.5, 0.5); add(g, new THREE.IcosahedronGeometry(0.22, 1), mats.lamp, 0, 6.2, 0);
+  } },
 };
 
 export function createBase(scene, G) {
@@ -40,10 +70,29 @@ export function createBase(scene, G) {
       const x = p.pos.x - Math.sin(p.yaw) * d, z = p.pos.z - Math.cos(p.yaw) * d;
       const h = height(x, z);
       if (Math.abs(height(x + 2, z) - h) > 1.3 || Math.abs(height(x, z + 2) - h) > 1.3) { G.toast('Untergrund zu steil'); return false; }
+      const cost = BUILDINGS[type].cost;
+      if (cost && !G.have(cost)) { G.toast('Material fehlt'); return false; }
       if (built.some((b) => Math.hypot(b.s.x - x, b.s.z - z) < BUILDINGS[type].r + BUILDINGS[b.s.t].r)) { G.toast('Kein Platz'); return false; }
       const s = { t: type, x, z, yaw: p.yaw };
+      if (cost) G.pay(cost);
       G.save.structures.push(s); spawn(s); G.sfx.gather(); G.toast(BUILDINGS[type].name + ' errichtet');
       return true;
+    },
+    cooldown: 0,
+    update(dt) {
+      for (const b of built) {
+        if (b.s.t !== 'geschuetz' || !api.near('generator', b.s.x, b.s.z, 30)) continue;
+        b.cd = (b.cd || 0) - dt;
+        const t = G.eco.list.find((c) => !c.dead && c.S.temper !== 'prey' && Math.hypot(c.x - b.s.x, c.z - b.s.z) < 34);
+        if (!t) continue;
+        const head = b.g.getObjectByName('head');
+        head.rotation.y = Math.atan2(t.x - b.s.x, t.z - b.s.z) - b.s.yaw;
+        if (b.cd <= 0) {
+          b.cd = 1.1; G.eco.damage(t, 16, true);
+          for (let i = 1; i < 14; i++) G.dust(b.s.x + (t.x - b.s.x) * i / 14, b.g.position.y + 1.6 + (t.y + t.scale - b.g.position.y - 1.6) * i / 14, b.s.z + (t.z - b.s.z) * i / 14, 1, 0.3);
+          G.sfx.shot(0);
+        }
+      }
     },
     colliders() { return built.filter((b) => b.s.t !== 'lager').map((b) => ({ x: b.s.x, z: b.s.z, r: BUILDINGS[b.s.t].r * 0.8, top: height(b.s.x, b.s.z) + 2.5 })); },
   };

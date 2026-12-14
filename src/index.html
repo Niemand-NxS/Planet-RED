@@ -38,7 +38,7 @@ button:hover{background:rgba(238,227,211,.1)}
 #panel header{display:flex;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid rgba(238,227,211,.15)}#panel h2{font-weight:400;font-size:16px;letter-spacing:.2em;text-transform:uppercase;flex:1}
 #pNote{font-size:12px;color:#c98f63}#pClose{padding:5px 12px;font-size:12px}#pBody{overflow:auto;padding:6px 18px 16px}
 #pBody h3{font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#c98f63;margin:14px 0 4px}
-.item{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(238,227,211,.08)}.item div{flex:1}.item b{font-weight:500;display:block}.item small{color:#a2968a}
+.item{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(238,227,211,.08)}.item div{flex:1}.item b:empty{display:none}.item b{font-weight:500;display:block}.item small{color:#a2968a}
 .item button{padding:6px 12px;font-size:12px}button:disabled{opacity:.3;cursor:default}
 #log{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,90vw);max-height:86vh;overflow:auto;background:rgba(24,16,12,.96);border-left:3px solid #a4502a;padding:22px 24px;z-index:3}
 #log h2{font-size:13px;letter-spacing:.2em;color:#c98f63;margin-bottom:10px}#log p{margin-bottom:9px}#log small{color:#a2968a}
@@ -50,7 +50,7 @@ button:hover{background:rgba(238,227,211,.1)}
 #bBag{right:58px;top:calc(10px + env(safe-area-inset-top));width:54px;height:36px;border-radius:18px}
 #bScan{right:120px;top:calc(56px + env(safe-area-inset-top));width:48px;height:36px;border-radius:18px}
 #bMode{right:56px;top:calc(56px + env(safe-area-inset-top));width:58px;height:36px;border-radius:18px}
-#target{margin-top:16px;font-size:12px;color:#e8c79c}#strip span.sig{top:20px;color:#e8c79c}#strip span.sig.foe{color:#d4715a}
+#signal{font-size:13px;letter-spacing:.2em;color:#e8c79c}#target{margin-top:16px;font-size:12px;color:#e8c79c}#strip span.sig{top:20px;color:#e8c79c}#strip span.sig.foe{color:#d4715a}
 #bPause{right:12px;top:calc(10px + env(safe-area-inset-top));width:36px;height:36px}
 #stick{position:fixed;display:none;width:110px;height:110px;margin:-55px;border:1px solid rgba(238,227,211,.35);border-radius:50%;pointer-events:none}
 #stick i{position:absolute;left:33px;top:33px;width:42px;height:42px;border-radius:50%;background:rgba(238,227,211,.35)}
@@ -58,7 +58,7 @@ button:hover{background:rgba(238,227,211,.1)}
 <canvas id="c"></canvas>
 <div id="hud" hidden>
   <div id="cross"></div>
-  <div id="comp"><div id="strip"></div><div id="info"><span id="clock"></span><span id="dist"></span></div><div id="target"></div></div>
+  <div id="comp"><div id="strip"></div><div id="info"><span id="clock"></span><span id="dist"></span></div><div id="target"></div><div id="signal"></div></div>
   <div id="gun">VITAL<div class="bar v"><i id="hp"></i></div>NAHRUNG<div class="bar h2"><i id="hunger"></i></div>WASSER<div class="bar w"><i id="thirst"></i></div><div id="temp"></div>SOLARKERN · <span id="mode">Puls</span><div class="bar"><i id="energy"></i></div><div class="bar h"><i id="heat"></i></div><span id="state"></span></div>
   <div id="banner"><div id="bTitle"></div><div id="bSub"></div></div>
   <button id="prompt" hidden><span id="pLabel"></span><i id="pBar"></i></button>

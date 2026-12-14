@@ -2,6 +2,7 @@
 import { weights } from './regions.js';
 import { clamp, lerp } from './noise.js';
 import { DAY_SECONDS } from './sky.js';
+import { BUILDINGS } from './base.js';
 
 export const USE = {
   ration: { info: 'Gegart. Stillt Hunger deutlich.', verb: 'Essen', run: (s) => { s.hunger = Math.min(100, s.hunger + 38); } },
@@ -41,6 +42,10 @@ export function createSurvival(G) {
           if (k === 'lagerkit') { if (!G.build('lager')) return; inv()[k]--; G.panel.close(); return; }
           inv()[k]--; USE[k].run(G.save); G.sfx.gather();
         },
+      })) },
+      { head: 'Außenposten', rows: Object.entries(BUILDINGS).filter(([, b]) => b.cost).map(([id, b]) => ({
+        name: b.name, info: `${b.info} · ${G.costText(b.cost)}`, action: 'Errichten', disabled: !G.have(b.cost),
+        run: () => { if (G.build(id)) G.panel.close(); },
       })) },
       { head: 'Herstellen', rows: RECIPES.map((r) => ({
         name: G.ITEMS[r.out], info: G.costText(r.cost), action: 'Bauen', disabled: !G.have(r.cost) || (r.out === 'ration' && !G.nearFire()),

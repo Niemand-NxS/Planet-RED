@@ -12,6 +12,7 @@ import { createSurvival } from './survival.js';
 import { createWeather } from './weather.js';
 import { createBase } from './base.js';
 import { createPlaces } from './places.js';
+import { createComms } from './comms.js';
 import { createUpgrades, MODES } from './upgrades.js';
 
 const $ = (id) => document.getElementById(id);
@@ -35,7 +36,7 @@ world.near = (x, z) => baseNear(x, z).concat(site.colliders, G.base?.colliders()
 // ---------- Speichern ----------
 const KEY = 'planet-red-save-1';
 const fresh = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0.33, day: 1, energy: 55, dist: 0, seen: [0], log: false,
-  looted: [], visited: [], logs: [], blueprints: [], parts: [], mined: {}, hp: 100, hunger: 90, thirst: 85, temp: 37, thermo: 0, structures: [], inv: { ration: 2, wasser: 2 }, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0, crates: 0 } });
+  store: {}, contact: null, play: 0, looted: [], visited: [], logs: [], blueprints: [], parts: [], mined: {}, hp: 100, hunger: 90, thirst: 85, temp: 37, thermo: 0, structures: [], inv: { ration: 2, wasser: 2 }, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0, crates: 0 } });
 function load() { try { const f = fresh(), s = { ...f, ...JSON.parse(localStorage.getItem(KEY)) }; s.stats = { ...f.stats, ...s.stats }; return s; } catch { return fresh(); } }
 let save = load();
 let quality = (() => { try { return localStorage.getItem('planet-red-q'); } catch { return null; } })() || (touch ? 'mittel' : 'hoch');
@@ -61,7 +62,7 @@ function die() {
   save.stats.deaths++; G.onDeath?.();
   for (const k in save.inv) save.inv[k] = Math.floor(save.inv[k] * 0.6);
   const s = G.respawn?.() || { x: 0, z: 6, label: 'an der Kapsel' };
-  p.pos.set(s.x, height(s.x, s.z), s.z); p.vx = p.vz = p.vy = 0; save.hp = 70; eco.clear(); persist();
+  p.pos.set(s.x, height(s.x, s.z), s.z); p.vx = p.vz = p.vy = 0; save.hp = 70; eco.clear(); G.comms.reset(); $('signal').textContent = ''; persist();
   showBanner('Zusammengebrochen', 'Du erwachst ' + s.label);
 }
 
@@ -87,15 +88,16 @@ G.panel = createPanel(() => { running = false; keys.clear(); fireHeld = focusHel
 G.base = createBase(scene, G);
 G.weather = createWeather(scene, G);
 G.build = (t) => G.base.place(t);
-G.nearFire = () => !!G.base.near('lager', p.pos.x, p.pos.z, 7);
-G.sheltered = () => !!(G.base.near('lager', p.pos.x, p.pos.z, 3) || G.indoors?.());
-G.respawn = () => { const c = [...save.structures].reverse().find((s) => s.t === 'lager'); return c ? { x: c.x + 3, z: c.z, label: 'in deinem letzten Lager' } : null; };
+G.nearFire = () => !!(G.base.near('lager', p.pos.x, p.pos.z, 7) || G.base.near('schlafmodul', p.pos.x, p.pos.z, 7));
+G.sheltered = () => !!(G.base.near('lager', p.pos.x, p.pos.z, 3) || G.base.near('schlafmodul', p.pos.x, p.pos.z, 4) || G.indoors?.());
+G.respawn = () => { const c = [...save.structures].reverse().find((s) => s.t === 'schlafmodul' || s.t === 'lager'); return c ? { x: c.x + 3, z: c.z, label: 'in deinem letzten Unterschlupf' } : null; };
 const survive = createSurvival(G);
 G.persist = () => persist();
 Object.assign(G.ITEMS, { schrott: 'Schrott', schaltkreis: 'Schaltkreis', antennenkern: 'Antennenkern', phasenplatte: 'Phasenplatte', verstaerker: 'Signalverstärker' });
 G.places = createPlaces(scene, G);
 G.indoors = () => G.places.indoors();
 G.upgrades = createUpgrades(G);
+G.comms = createComms(G);
 G.interactions.push(() => Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5 || G.base.near('werkbank', p.pos.x, p.pos.z, 3.5) ? { label: 'Werkbank benutzen', run: () => G.upgrades.open() } : null);
 G.interactions.push(() => G.base.near('lager', p.pos.x, p.pos.z, 4) ? { label: 'Schlafen', hold: 1, run: () => { G.sleep(); persist(); } } : null);
 function apply(s) {
@@ -146,7 +148,7 @@ function pause() {
 }
 $('start').onclick = start;
 $('new').onclick = () => {
-  if ($('new').dataset.sure) { save = fresh(); apply(save); eco.clear(); G.places.reset(); G.base.load(); G.upgrades.apply(); G.weather.reset(); persist(); $('new').textContent = 'Neu stranden'; delete $('new').dataset.sure; start(); }
+  if ($('new').dataset.sure) { save = fresh(); apply(save); eco.clear(); G.places.reset(); G.comms.reset(); G.base.load(); G.upgrades.apply(); G.weather.reset(); persist(); $('new').textContent = 'Neu stranden'; delete $('new').dataset.sure; start(); }
   else { $('new').dataset.sure = 1; $('new').textContent = 'Spielstand löschen? Nochmal tippen'; }
 };
 document.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => setQuality(b.dataset.q)));
@@ -368,6 +370,8 @@ function frame(now) {
     eco.update(dt, p.pos, sky.sunDir.y < -0.03, fireQueued || weapon.cool > 0.1 ? 90 : run ? 34 : 0, G.storm);
     survive(dt, sunVal, move);
     G.places.update(dt);
+    G.comms.update(dt, sunVal);
+    G.base.update(dt);
     save.play = (save.play || 0) + dt;
     G.weather.update(dt, elapsed, camera.position, sky.sunDir.y);
     G.storm = G.weather.kind === 'sturm' && G.weather.power > 0.4;
