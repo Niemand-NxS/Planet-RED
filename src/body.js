@@ -18,14 +18,17 @@ const FWD = new V3(0, 0, 1), UPV = new V3(0, 1, 0), DOWN = new V3(0, -1, 0);
 export class PlayerBody {
   constructor(scene) {
     this.g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.02, emissive: 0x1c1814 });
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.02, emissive: 0x3c352c });
     const mk = (prims) => { const m = new THREE.Mesh(geo(prims), mat); m.castShadow = true; m.frustumCulled = false; return m; };
-    const tz = -0.2, HZ = -0.14, HY = 0.93;
+    const tz = -0.14, pz = -0.05, HZ = -0.04, HY = 0.93;
     this.torso = mk([
-      P([-0.095, 0.97, tz], [0.095, 0.97, tz], 0.115, 0.115, FAB2), P([-0.1, 1.04, tz], [0.1, 1.04, tz], 0.105, 0.105, LEA),
-      P([0, 1.07, tz], [0, 1.19, tz], 0.12, 0.125, FAB),
-      P([-0.16, 1.1, tz + 0.1], [-0.07, 1.1, tz + 0.1], 0.035, 0.035, LEA), P([0.07, 1.1, tz + 0.1], [0.16, 1.1, tz + 0.1], 0.035, 0.035, LEA),
-      P([0, 1.04, tz + 0.105], [0, 1.04, tz + 0.105], 0.02, 0.02, ORG),
+      P([-0.09, 0.97, pz], [0.09, 0.97, pz], 0.115, 0.115, FAB2), P([-0.1, 1.04, pz], [0.1, 1.04, pz], 0.105, 0.105, LEA),
+      P([0, 1.08, pz], [0, 1.28, tz], 0.115, 0.13, FAB),
+      P([-0.12, 1.4, tz], [0.12, 1.4, tz], 0.1, 0.1, FAB), P([0, 1.28, tz], [0, 1.4, tz], 0.13, 0.12, FAB),
+      P([-0.2, 1.5, tz], [0.2, 1.5, tz], 0.065, 0.065, FAB2), P([0, 1.5, tz], [0, 1.57, tz - 0.01], 0.055, 0.045, FAB2),
+      P([-0.17, 1.14, pz + 0.1], [-0.07, 1.14, pz + 0.1], 0.035, 0.035, LEA), P([0.07, 1.14, pz + 0.1], [0.17, 1.14, pz + 0.1], 0.035, 0.035, LEA),
+      P([-0.1, 1.34, tz + 0.085], [0.1, 1.34, tz + 0.085], 0.025, 0.025, ORG),
+      P([0, 1.04, pz + 0.105], [0, 1.04, pz + 0.105], 0.02, 0.02, ORG),
     ]);
     this.g.add(this.torso);
     const thighG = geo([P([0, 0.04, 0], [0, -0.43, 0], 0.1, 0.07, FAB), P([0, -0.43, 0], [0, -0.43, 0], 0.072, 0.072, FAB)]);

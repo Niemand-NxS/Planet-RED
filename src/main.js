@@ -138,7 +138,7 @@ G.onContact = () => G.records.contact();
 G.interactions.push(() => (save.log && Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5) || G.base.near('werkbank', p.pos.x, p.pos.z, 3.5) ? { label: 'Werkbank benutzen', run: () => G.upgrades.open() } : null);
 G.interactions.push(() => G.base.near('lager', p.pos.x, p.pos.z, 4) ? { label: 'Schlafen', hold: 1, run: () => { G.sleep(); persist(); } } : null);
 function apply(s) {
-  p.pos.set(s.x, height(s.x, s.z), s.z); p.yaw = s.yaw; p.pitch = s.pitch; p.vx = p.vz = p.vy = 0;
+  p.pos.set(s.x, height(s.x, s.z), s.z); p.yaw = s.yaw; p.pitch = Math.max(s.pitch, -1.1); p.vx = p.vz = p.vy = 0;
   weapon.energy = s.energy;
 }
 function persist() {
@@ -170,7 +170,7 @@ setQuality(quality);
 const keys = new Set(), look = { x: 0, y: 0 }, stick = { x: 0, y: 0 };
 let running = false, fireHeld = false, focusHeld = false, fireQueued = false, jumpQueued = false;
 function turn(dx, dy, s) {
-  p.yaw -= dx * s; p.pitch = clamp(p.pitch - dy * s, -1.5, 1.5);
+  p.yaw -= dx * s; p.pitch = clamp(p.pitch - dy * s, -1.1, 1.5);
   look.x += dx; look.y += dy;
 }
 function start() {
@@ -457,6 +457,7 @@ function frame(now) {
   $('vign').style.opacity = Math.max(hurtT, save.hp < 30 ? 0.35 : 0);
   camera.position.set(p.pos.x, p.pos.y + 1.7 + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 : 0), p.pos.z);
   shakeT = Math.max(0, shakeT - dt);
+  p.pitch = Math.max(p.pitch, -1.1);
   camera.rotation.set(p.pitch + weapon.kick * 0.012 + (Math.random() - 0.5) * shakeT * 0.08, p.yaw + (Math.random() - 0.5) * shakeT * 0.08, 0);
   if (window.__cam) { camera.position.copy(window.__cam.p); camera.lookAt(window.__cam.t); }
   const fov = 74 - chargeT * 10 + (move > 7.5 ? 6 : 0);
