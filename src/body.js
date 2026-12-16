@@ -41,6 +41,10 @@ export class PlayerBody {
   update(dt, p, move, camera) {
     const g = this.g; g.position.copy(p.pos); g.rotation.y = p.yaw + Math.PI;
     const yb = p.yaw + Math.PI, cos = Math.cos(yb), sin = Math.sin(yb);
+    // Bewegungsrichtung im Körperraum: Füße gehen immer gegen die Laufrichtung zurück (rückwärts, seitwärts, vorwärts)
+    const vl = p.vx * Math.sin(yb) + p.vz * Math.cos(yb), vx = p.vx * Math.cos(yb) - p.vz * Math.sin(yb), vm = Math.hypot(vl, vx);
+    if (vm > 0.3) { this.dz = (this.dz ?? 1) + (vl / vm - (this.dz ?? 1)) * (1 - Math.exp(-dt * 10)); this.dx = (this.dx ?? 0) + (vx / vm - (this.dx ?? 0)) * (1 - Math.exp(-dt * 10)); const n = Math.hypot(this.dx, this.dz) || 1; this.dx /= n; this.dz /= n; }
+    this.dx ??= 0; this.dz ??= 1;
     const target = clamp(move / 5.5, 0, 1.3);
     this.amp += (target - this.amp) * (1 - Math.exp(-dt * 9));
     this.air += ((p.ground ? 0 : 1) - this.air) * (1 - Math.exp(-dt * 12));
@@ -55,8 +59,8 @@ export class PlayerBody {
       if (u < duty) { z = A - (2 * A * u) / duty; toeUp = -0.02 * (u / duty); }
       else { const s2 = (u - duty) / (1 - duty), e = s2 * s2 * (3 - 2 * s2); z = -A + 2 * A * e; lift = Math.sin(Math.PI * s2) * (0.04 + 0.1 * clamp(move / 5)); toeUp = 0.05 * Math.sin(Math.PI * s2) - 0.03 * s2; }
       z *= 1 - this.settle; lift *= 1 - this.settle;
-      z += this.air * 0.14; lift += this.air * (0.2 - (L.d > 0 ? 0 : 0.08));
-      const x = L.d * 0.09, zz = L.hip.z + z;
+      lift += this.air * (0.2 - (L.d > 0 ? 0 : 0.08));
+      const x = L.d * 0.09 + this.dx * z, zz = L.hip.z + this.dz * z + this.air * 0.14;
       const wx = p.pos.x + x * cos + zz * sin, wz = p.pos.z - x * sin + zz * cos;
       const gy = clamp(height(wx, wz) - p.pos.y, -0.5, 0.45) * (1 - this.air);
       hipW.copy(L.hip);
