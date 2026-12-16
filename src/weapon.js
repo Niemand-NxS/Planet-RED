@@ -132,9 +132,10 @@ export class Weapon {
     this.stow = clamp(this.stow + (this.holstered ? dt : -dt) * 2.8);
     const st = smooth(0, 1, this.stow);
     this.gun.visible = this.stow < 0.98;
-    this.relaxed.visible = this.stow > 0.03;
+    this.rdown = lerp(this.rdown ?? 0, smooth(0.2, 0.65, -cam.rotation.x), 1 - Math.exp(-dt * 9));
+    this.relaxed.visible = this.stow > 0.03 && this.rdown > 0.02;
     if (this.relaxed.visible) {
-      const a = smooth(0.0, 1, this.stow), sw = Math.sin(this.bob) * clamp(move / 9);
+      const a = smooth(0.0, 1, this.stow) * this.rdown, sw = Math.sin(this.bob) * clamp(move / 9);
       this.relaxed.userData.hands.forEach((h) => {
         const d = h.userData.d, ph = sw * d;
         h.position.set(d * (narrow ? 0.085 : 0.2) + this.sway.x * 0.8 + d * run * 0.01, -0.215 - (1 - a) * 0.42 - Math.abs(Math.cos(this.bob)) * amp * 0.9 + this.sway.y + Math.sin(t * 1.3 + d) * 0.0025, -0.4 + ph * 0.07 * (1 + run * 0.6));

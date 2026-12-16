@@ -20,20 +20,20 @@ export class PlayerBody {
     this.g = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.02, emissive: 0x1c1814 });
     const mk = (prims) => { const m = new THREE.Mesh(geo(prims), mat); m.castShadow = true; m.frustumCulled = false; return m; };
-    const tz = -0.3;
+    const tz = -0.2, HZ = -0.14, HY = 0.93;
     this.torso = mk([
-      P([-0.1, 0.99, tz], [0.1, 0.99, tz], 0.1, 0.1, FAB2), P([-0.12, 1.04, tz], [0.12, 1.04, tz], 0.095, 0.095, LEA),
-      P([-0.09, 1.1, tz], [-0.1, 1.24, tz], 0.115, 0.12, FAB), P([0.09, 1.1, tz], [0.1, 1.24, tz], 0.115, 0.12, FAB),
-      P([-0.17, 1.12, tz + 0.1], [-0.08, 1.12, tz + 0.1], 0.04, 0.04, LEA), P([0.08, 1.12, tz + 0.1], [0.17, 1.12, tz + 0.1], 0.04, 0.04, LEA),
-      P([0, 1.04, tz + 0.1], [0, 1.04, tz + 0.1], 0.022, 0.022, ORG),
+      P([-0.095, 0.97, tz], [0.095, 0.97, tz], 0.115, 0.115, FAB2), P([-0.1, 1.04, tz], [0.1, 1.04, tz], 0.105, 0.105, LEA),
+      P([0, 1.07, tz], [0, 1.19, tz], 0.12, 0.125, FAB),
+      P([-0.16, 1.1, tz + 0.1], [-0.07, 1.1, tz + 0.1], 0.035, 0.035, LEA), P([0.07, 1.1, tz + 0.1], [0.16, 1.1, tz + 0.1], 0.035, 0.035, LEA),
+      P([0, 1.04, tz + 0.105], [0, 1.04, tz + 0.105], 0.02, 0.02, ORG),
     ]);
     this.g.add(this.torso);
-    const thighG = geo([P([0, 0.02, 0], [0, -0.46, 0], 0.092, 0.066, FAB), P([0, 0, 0], [0, 0, 0], 0.1, 0.1, FAB)]);
-    const shinG = geo([P([0, 0, 0], [0, -0.32, 0], 0.066, 0.056, FAB), P([0, 0, 0.045], [0, -0.04, 0.05], 0.07, 0.07, PAD), P([0, -0.3, 0], [0, -0.44, 0], 0.07, 0.06, LEA)]);
-    const footG = geo([P([0, 0, 0], [0, -0.04, 0.12], 0.058, 0.052, LEA), P([0, -0.04, 0.12], [0, -0.06, 0.2], 0.052, 0.046, LEA), P([0, -0.075, -0.02], [0, -0.085, 0.2], 0.022, 0.026, SOLE)]);
+    const thighG = geo([P([0, 0.04, 0], [0, -0.43, 0], 0.1, 0.07, FAB), P([0, -0.43, 0], [0, -0.43, 0], 0.072, 0.072, FAB)]);
+    const shinG = geo([P([0, 0, 0], [0, -0.3, 0], 0.07, 0.054, FAB), P([0, 0.0, 0.05], [0, -0.05, 0.055], 0.066, 0.066, PAD), P([0, -0.26, 0], [0, -0.42, 0], 0.064, 0.058, LEA)]);
+    const footG = geo([P([0, 0, 0], [0, -0.035, 0.1], 0.056, 0.058, LEA), P([0, -0.035, 0.1], [0, -0.055, 0.19], 0.058, 0.048, LEA), P([0, -0.075, -0.015], [0, -0.087, 0.195], 0.022, 0.027, SOLE)]);
     this.legs = [1, -1].map((d) => {
       const parts = [thighG, shinG, footG].map((gg) => { const m = new THREE.Mesh(gg, mat); m.castShadow = true; m.frustumCulled = false; this.g.add(m); return m; });
-      return { d, parts, hip: new V3(d * 0.1, 0.96, -0.3), q0: [quat(DOWN, FWD, new THREE.Quaternion()).invert(), quat(DOWN, FWD, new THREE.Quaternion()).invert(), quat(new V3(0, 0, 1), UPV, new THREE.Quaternion()).invert()] };
+      return { d, parts, hip: new V3(d * 0.09, HY, HZ), q0: [quat(DOWN, FWD, new THREE.Quaternion()).invert(), quat(DOWN, FWD, new THREE.Quaternion()).invert(), quat(new V3(0, 0, 1), UPV, new THREE.Quaternion()).invert()] };
     });
     this.ph = 0; this.amp = 0; this.air = 0;
     scene.add(this.g);
@@ -41,18 +41,22 @@ export class PlayerBody {
   update(dt, p, move, camera) {
     const g = this.g; g.position.copy(p.pos); g.rotation.y = p.yaw + Math.PI;
     const yb = p.yaw + Math.PI, cos = Math.cos(yb), sin = Math.sin(yb);
-    // leicht mit dem Blick nach vorn/hinten kippen, damit der Rumpf nie in die Kamera ragt
     const target = clamp(move / 5.5, 0, 1.3);
     this.amp += (target - this.amp) * (1 - Math.exp(-dt * 9));
     this.air += ((p.ground ? 0 : 1) - this.air) * (1 - Math.exp(-dt * 12));
-    this.ph += move * dt * 2.4;
-    const L1 = 0.46, L2 = 0.44, ankH = 0.085;
+    const L1 = 0.43, L2 = 0.42, ankH = 0.085, duty = 0.56;
+    const A = clamp(0.1 + 0.07 * move, 0, 0.46) * (move > 0.3 ? 1 : 0);
+    if (move > 0.3) this.ph = (this.ph + dt * Math.min(3.4, (duty * move) / (2 * A))) % 1;
     const hipW = new V3(), knee = new V3(), ank = new V3(), toe = new V3(), tmp = new V3(), pole = new V3(0, 0, 1), q = new THREE.Quaternion();
+    this.settle = (this.settle ?? 0) + ((move > 0.3 ? 0 : 1) - (this.settle ?? 0)) * (1 - Math.exp(-dt * 8));
     for (const L of this.legs) {
-      const a = this.ph + (L.d > 0 ? 0 : Math.PI);
-      let z = Math.cos(a) * 0.3 * this.amp, lift = Math.max(0, -Math.sin(a)) * 0.17 * this.amp;
-      z += this.air * 0.14; lift += this.air * (0.22 - (L.d > 0 ? 0 : 0.08));
-      const x = L.d * 0.1, zz = L.hip.z + z;
+      const u = (this.ph + (L.d > 0 ? 0 : 0.5)) % 1;
+      let z, lift = 0, toeUp = 0;
+      if (u < duty) { z = A - (2 * A * u) / duty; toeUp = -0.02 * (u / duty); }
+      else { const s2 = (u - duty) / (1 - duty), e = s2 * s2 * (3 - 2 * s2); z = -A + 2 * A * e; lift = Math.sin(Math.PI * s2) * (0.04 + 0.1 * clamp(move / 5)); toeUp = 0.05 * Math.sin(Math.PI * s2) - 0.03 * s2; }
+      z *= 1 - this.settle; lift *= 1 - this.settle;
+      z += this.air * 0.14; lift += this.air * (0.2 - (L.d > 0 ? 0 : 0.08));
+      const x = L.d * 0.09, zz = L.hip.z + z;
       const wx = p.pos.x + x * cos + zz * sin, wz = p.pos.z - x * sin + zz * cos;
       const gy = clamp(height(wx, wz) - p.pos.y, -0.5, 0.45) * (1 - this.air);
       hipW.copy(L.hip);
@@ -61,11 +65,11 @@ export class PlayerBody {
       d.multiplyScalar(1 / len); ank.copy(hipW).addScaledVector(d, dist);
       const aa = (L1 * L1 - L2 * L2 + dist * dist) / (2 * dist), h = Math.sqrt(Math.max(0, L1 * L1 - aa * aa));
       knee.copy(hipW).addScaledVector(d, aa).addScaledVector(pole.clone().addScaledVector(d, -d.dot(pole)).normalize(), h);
-      toe.set(ank.x, ank.y - ankH + 0.03 + lift * 0.3, ank.z + 0.2);
-      const [A, B, F] = L.parts;
-      A.position.copy(hipW); quat(tmp.copy(knee).sub(hipW), FWD, q); A.quaternion.copy(q).multiply(L.q0[0]);
-      B.position.copy(knee); quat(tmp.copy(ank).sub(knee), FWD, q); B.quaternion.copy(q).multiply(L.q0[1]);
-      F.position.copy(ank); quat(tmp.copy(toe).sub(ank), UPV, q); F.quaternion.copy(q).multiply(L.q0[2]);
+      toe.set(ank.x, ank.y - ankH + 0.03 + toeUp + lift * 0.2, ank.z + 0.19);
+      const [PA, PB, PF] = L.parts;
+      PA.position.copy(hipW); quat(tmp.copy(knee).sub(hipW), FWD, q); PA.quaternion.copy(q).multiply(L.q0[0]);
+      PB.position.copy(knee); quat(tmp.copy(ank).sub(knee), FWD, q); PB.quaternion.copy(q).multiply(L.q0[1]);
+      PF.position.copy(ank); quat(tmp.copy(toe).sub(ank), UPV, q); PF.quaternion.copy(q).multiply(L.q0[2]);
     }
   }
 }
