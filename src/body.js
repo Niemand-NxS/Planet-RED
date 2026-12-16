@@ -1,13 +1,9 @@
 // Eigener Körper in der Ego-Ansicht: Rumpf, Hüfte und zwei Beine mit Laufzyklus und Bodenanpassung
 import * as THREE from 'three';
-import { skinSurface } from './rig.js';
 import { height } from './regions.js';
 import { clamp } from './noise.js';
 
 const V = THREE.Vector3, V3 = V, C = (h) => new THREE.Color(h);
-const FAB = C(0x8a8070), FAB2 = C(0x6e6558), LEA = C(0x4a403a), ORG = C(0xb35a30), PAD = C(0x3a332e), SOLE = C(0x201c1a);
-const P = (a, b, ra, rb, c) => ({ a, b, ra, rb: rb ?? ra, c, bone: 0, name: 'x' });
-const geo = (prims) => { const g = skinSurface(prims, 1, 0.012, 0.03, 1); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); return g; };
 const Zq = new V3(), Xq = new V3(), Yq = new V3(), M = new THREE.Matrix4();
 function quat(dir, hint, out) {
   Zq.copy(dir).normalize(); Xq.copy(hint).addScaledVector(Zq, -hint.dot(Zq)); if (Xq.lengthSq() < 1e-6) Xq.set(1, 0, 0); Xq.normalize();
@@ -15,27 +11,37 @@ function quat(dir, hint, out) {
 }
 const FWD = new V3(0, 0, 1), UPV = new V3(0, 1, 0), DOWN = new V3(0, -1, 0);
 
+const MAT = (c, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0.02 });
+const JACKET = MAT(0x8a8470), PANTS = MAT(0x6a645a), LEATHER = MAT(0x2f2a26, 0.7), BOOT = MAT(0x25211f, 0.7), SOLE_M = MAT(0x141211), ORANGE = MAT(0xb35a30, 0.7), SKIN = MAT(0x6b5f55);
+const mesh = (g, m, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; o.frustumCulled = false; return o; };
+const SPH = new THREE.SphereGeometry(1, 20, 14);
+const cyl = (rt, rb, len, seg = 18) => new THREE.CylinderGeometry(rt, rb, len, seg, 1).translate(0, -len / 2, 0);
+
 export class PlayerBody {
   constructor(scene) {
     this.g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.02, emissive: 0x3c352c });
-    const mk = (prims) => { const m = new THREE.Mesh(geo(prims), mat); m.castShadow = true; m.frustumCulled = false; return m; };
     const tz = -0.14, pz = -0.05, HZ = -0.04, HY = 0.93;
-    this.torso = mk([
-      P([-0.09, 0.97, pz], [0.09, 0.97, pz], 0.115, 0.115, FAB2), P([-0.1, 1.04, pz], [0.1, 1.04, pz], 0.105, 0.105, LEA),
-      P([0, 1.08, pz], [0, 1.28, tz], 0.115, 0.13, FAB),
-      P([-0.12, 1.4, tz], [0.12, 1.4, tz], 0.1, 0.1, FAB), P([0, 1.28, tz], [0, 1.4, tz], 0.13, 0.12, FAB),
-      P([-0.2, 1.5, tz], [0.2, 1.5, tz], 0.065, 0.065, FAB2), P([0, 1.5, tz], [0, 1.57, tz - 0.01], 0.055, 0.045, FAB2),
-      P([-0.17, 1.14, pz + 0.1], [-0.07, 1.14, pz + 0.1], 0.035, 0.035, LEA), P([0.07, 1.14, pz + 0.1], [0.17, 1.14, pz + 0.1], 0.035, 0.035, LEA),
-      P([-0.1, 1.34, tz + 0.085], [0.1, 1.34, tz + 0.085], 0.025, 0.025, ORG),
-      P([0, 1.04, pz + 0.105], [0, 1.04, pz + 0.105], 0.02, 0.02, ORG),
-    ]);
-    this.g.add(this.torso);
-    const thighG = geo([P([0, 0.04, 0], [0, -0.43, 0], 0.1, 0.07, FAB), P([0, -0.43, 0], [0, -0.43, 0], 0.072, 0.072, FAB)]);
-    const shinG = geo([P([0, 0, 0], [0, -0.3, 0], 0.07, 0.054, FAB), P([0, 0.0, 0.05], [0, -0.05, 0.055], 0.066, 0.066, PAD), P([0, -0.26, 0], [0, -0.42, 0], 0.064, 0.058, LEA)]);
-    const footG = geo([P([0, 0, 0], [0, -0.035, 0.1], 0.056, 0.058, LEA), P([0, -0.035, 0.1], [0, -0.055, 0.19], 0.058, 0.048, LEA), P([0, -0.075, -0.015], [0, -0.087, 0.195], 0.022, 0.027, SOLE)]);
+    const T = this.torso = new THREE.Group(); this.g.add(T);
+    // Becken, Gürtel, Rumpf, Brust, Schultern, Hals
+    T.add(mesh(SPH, PANTS, 0, 0.98, pz, 0.2, 0.14, 0.14));
+    T.add(mesh(new THREE.CylinderGeometry(0.155, 0.15, 0.06, 24), LEATHER, 0, 1.06, pz - 0.005, 1, 1, 0.8));
+    T.add(mesh(new THREE.BoxGeometry(0.05, 0.04, 0.02), ORANGE, 0, 1.06, pz + 0.105));
+    const U = this.upper = new THREE.Group(); T.add(U); T.visible = false; // Oberkörper im Ego-Blick ausgeblendet (kein Clipping, keine Noppen)
+    const belly = new THREE.CylinderGeometry(0.2, 0.18, 0.3, 24).translate(0, 0.15, 0);
+    const bel = mesh(belly, JACKET, 0, 1.08, (pz + tz) / 2, 1, 1, 0.78); bel.rotation.x = -0.12; U.add(bel);
+    U.add(mesh(SPH, JACKET, 0, 1.34, tz, 0.235, 0.19, 0.14));
+    U.add(mesh(new THREE.BoxGeometry(0.34, 0.035, 0.02), ORANGE, 0, 1.31, tz + 0.115));
+    for (const d of [-1, 1]) { U.add(mesh(SPH, JACKET, d * 0.25, 1.44, tz, 0.09, 0.09, 0.09)); U.add(mesh(SPH, PANTS, d * 0.11, 1.18, pz + 0.105, 0.05, 0.045, 0.03)); }
+    U.add(mesh(cyl(0.05, 0.055, 0.1), SKIN, 0, 1.58, tz - 0.01));
+    U.add(mesh(new THREE.TorusGeometry(0.06, 0.016, 8, 20), ORANGE, 0, 1.49, tz - 0.01).rotateX(Math.PI / 2));
+    this.mk = () => {
+      const th = new THREE.Group(); th.add(mesh(cyl(0.108, 0.075, 0.43), PANTS), mesh(SPH, PANTS, 0, -0.43, 0, 0.076, 0.076, 0.076));
+      const sh = new THREE.Group(); sh.add(mesh(cyl(0.075, 0.056, 0.3), PANTS), mesh(SPH, LEATHER, 0, -0.03, 0.05, 0.08, 0.085, 0.06), mesh(cyl(0.06, 0.066, 0.14), BOOT, 0, -0.29, 0), mesh(SPH, BOOT, 0, -0.43, 0, 0.066, 0.066, 0.066));
+      const ft = new THREE.Group(); ft.add(mesh(new THREE.CapsuleGeometry(0.05, 0.11, 6, 14).rotateX(Math.PI / 2), BOOT, 0, -0.04, 0.085), mesh(new THREE.BoxGeometry(0.1, 0.025, 0.23), SOLE_M, 0, -0.085, 0.085));
+      return [th, sh, ft];
+    };
     this.legs = [1, -1].map((d) => {
-      const parts = [thighG, shinG, footG].map((gg) => { const m = new THREE.Mesh(gg, mat); m.castShadow = true; m.frustumCulled = false; this.g.add(m); return m; });
+      const parts = this.mk(); parts.forEach((p) => this.g.add(p));
       return { d, parts, hip: new V3(d * 0.09, HY, HZ), q0: [quat(DOWN, FWD, new THREE.Quaternion()).invert(), quat(DOWN, FWD, new THREE.Quaternion()).invert(), quat(new V3(0, 0, 1), UPV, new THREE.Quaternion()).invert()] };
     });
     this.ph = 0; this.amp = 0; this.air = 0;
