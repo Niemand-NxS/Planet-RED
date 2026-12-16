@@ -12,9 +12,9 @@ export function createPanel(onOpen, onClose) {
         const row = document.createElement('div'); row.className = 'item';
         const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = r.name;
         const i = document.createElement('small'); i.textContent = r.info || ''; t.append(b, i); row.appendChild(t);
-        if (r.action) {
-          const btn = document.createElement('button'); btn.textContent = r.action; btn.disabled = !!r.disabled;
-          btn.onclick = () => { r.run(); if (render) draw(); }; row.appendChild(btn);
+        for (const a of r.actions || (r.action ? [{ label: r.action, run: r.run, disabled: r.disabled }] : [])) {
+          const btn = document.createElement('button'); btn.textContent = a.label; btn.disabled = !!a.disabled;
+          btn.onclick = () => { a.run(); if (render) draw(); }; row.appendChild(btn);
         }
         body.appendChild(row);
       }
@@ -23,6 +23,7 @@ export function createPanel(onOpen, onClose) {
   const api = {
     get open() { return !!render; },
     show(fn) { render = fn; $('panel').hidden = false; draw(); onOpen(); },
+    redraw() { if (render) draw(); },
     close() { if (!render) return; render = null; $('panel').hidden = true; onClose(); },
   };
   $('pClose').onclick = () => api.close();

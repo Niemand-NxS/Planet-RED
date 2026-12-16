@@ -14,7 +14,7 @@ h1 small{display:block;font-size:13px;letter-spacing:.5em;color:#c98f63;margin-t
 button{font:inherit;color:#eee3d3;background:none;border:1px solid rgba(238,227,211,.3);padding:11px 22px;cursor:pointer;letter-spacing:.08em}
 button:hover{background:rgba(238,227,211,.1)}
 #start{background:#a4502a;border-color:#a4502a;width:260px}
-#new{width:260px;font-size:12px}
+#slotinfo{font-size:12px;color:#c98f63;letter-spacing:.06em;margin-top:-6px}.mb{width:260px}#fpsb{position:fixed;left:8px;top:6px;font-size:11px;color:#c9bba9;z-index:3;pointer-events:none}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.row button{padding:5px 12px;font-size:12px}.row button.on{border-color:#c98f63;background:rgba(201,143,99,.25)}
 #keys{font-size:12px;color:#a2968a}.touch #keys .k,#keys .t{display:none}.touch #keys .t{display:inline}
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.7)}
@@ -61,6 +61,7 @@ button:hover{background:rgba(238,227,211,.1)}
 #stick i{position:absolute;left:33px;top:33px;width:42px;height:42px;border-radius:50%;background:rgba(238,227,211,.35)}
 </style></head><body>
 <canvas id="c"></canvas>
+<div id="fpsb" hidden></div>
 <div id="hud" hidden>
   <div id="cross"></div>
   <div id="comp"><div id="strip"></div><div id="info"><span id="clock"></span><span id="dist"></span></div><div id="target"></div><div id="signal"></div></div>
@@ -87,9 +88,10 @@ button:hover{background:rgba(238,227,211,.1)}
   <h1>PLANET-RED<small>STRANDED</small></h1>
   <p>Das Landemodul ist zerstört. Deine Crew ist über dir und kann dich nicht hören.</p>
   <button id="start">Aufwachen</button>
-  <button id="new">Neu stranden</button>
-  <div class="row"><button id="bStats">Statistik &amp; Herausforderung</button><button id="bSave">Spielstand-Code</button></div>
-  <div class="row">Grafik <button data-q="niedrig">Niedrig</button><button data-q="mittel">Mittel</button><button data-q="hoch">Hoch</button></div>
+  <div id="slotinfo"></div>
+  <button id="bSlots" class="mb">Spielstände</button>
+  <button id="bSet" class="mb">Einstellungen</button>
+  <button id="bStats" class="mb">Statistik &amp; Herausforderung</button>
   <div id="keys"><span class="k">WASD laufen · Shift rennen · Leertaste springen · Linksklick Puls · Rechtsklick halten Fokusschuss · R entlüften · E benutzen · I Rucksack · J Logbuch · H oder Mausrad Waffe wegpacken · G Mine · Q Scanner · V Schussmodus · Esc Pause</span><span class="t">Links wischen zum Laufen (ganz durchdrücken: rennen), rechts umsehen. Fokus halten und loslassen für den starken Schuss. Kompass antippen: Scanner. Anzeigen links antippen: Schussmodus.</span></div>
   <div id="stats" style="font-size:12px;color:#a2968a"></div>
 </div>

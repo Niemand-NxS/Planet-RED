@@ -5,7 +5,8 @@ import { Weapon } from './weapon.js';
 import { buildSite } from './site.js';
 import { height, weights, REGIONS } from './regions.js';
 import { clamp, lerp } from './noise.js';
-import { initAudio, updateAudio, sfx } from './audio.js';
+import { initAudio, updateAudio, sfx, setVolume } from './audio.js';
+import * as cloud from './cloud.js';
 import { Ecosystem, warm } from './creatures.js';
 import { PlayerBody } from './body.js';
 import { createPanel } from './panel.js';
@@ -39,10 +40,15 @@ const baseNear = world.near.bind(world);
 world.near = (x, z) => baseNear(x, z).concat(site.colliders, G.base?.colliders() || [], G.places?.walls() || []);
 
 // ---------- Speichern ----------
-const KEY = 'planet-red-save-1';
+const SLOTKEY = (n) => 'planet-red-save-' + n;   // Slot 1 = alter Spielstand
+let slot = (() => { try { return Math.min(cloud.SLOTS, Math.max(1, +localStorage.getItem('planet-red-slot') || 1)); } catch { return 1; } })();
+const SDEF = { fov: 74, sens: 1, inv: false, vol: 0.7, bob: true, fps: false };
+const S = (() => { try { return { ...SDEF, ...JSON.parse(localStorage.getItem('planet-red-settings')) }; } catch { return { ...SDEF }; } })();
+const saveSettings = () => { try { localStorage.setItem('planet-red-settings', JSON.stringify(S)); } catch {} };
 const fresh = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0.33, day: 1, energy: 500, dist: 0, seen: [0], log: false,
   store: {}, contact: null, play: 0, artifacts: [], jobs: [], track: null, slept: false, looted: [], visited: [], logs: [], blueprints: [], parts: [], mined: {}, hp: 100, hunger: 90, thirst: 85, temp: 37, thermo: 0, structures: [], inv: { ration: 2, wasser: 2 }, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0, crates: 0 } });
-function load() { try { const f = fresh(), s = { ...f, ...JSON.parse(localStorage.getItem(KEY)) }; s.stats = { ...f.stats, ...s.stats }; return s; } catch { return fresh(); } }
+function rawSlot(n) { try { return JSON.parse(localStorage.getItem(SLOTKEY(n))); } catch { return null; } }
+function load(n = slot) { try { const f = fresh(), s = { ...f, ...JSON.parse(localStorage.getItem(SLOTKEY(n))) }; s.stats = { ...f.stats, ...s.stats }; return s; } catch { return fresh(); } }
 let save = load();
 if (!save.akku2) { save.akku2 = true; save.energy = 500 + (save.up?.cap || 0) * 150; }
 let quality = (() => { try { return localStorage.getItem('planet-red-q'); } catch { return null; } })() || (touch ? 'mittel' : 'hoch');
@@ -142,8 +148,14 @@ function apply(s) {
   weapon.energy = s.energy;
 }
 function persist() {
-  Object.assign(save, { x: p.pos.x, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, energy: weapon.energy });
-  try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {}
+  Object.assign(save, { x: p.pos.x, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, energy: weapon.energy, savedAt: Date.now() });
+  try { localStorage.setItem(SLOTKEY(slot), JSON.stringify(save)); localStorage.setItem('planet-red-slot', slot); } catch {}
+  if (cloud.account() && Date.now() - lastPush > 45000) pushCloud();
+}
+let lastPush = 0, cloudMsg = '';
+function pushCloud() {
+  lastPush = Date.now(); const n = slot;
+  return cloud.put(n, save).then(() => { cloudMsg = ''; }, (e) => { cloudMsg = e.message; lastPush = Date.now() - 30000; });
 }
 apply(save); G.base.load(); G.upgrades.apply(); weapon.energy = save.energy;
 
@@ -170,7 +182,7 @@ setQuality(quality);
 const keys = new Set(), look = { x: 0, y: 0 }, stick = { x: 0, y: 0 };
 let running = false, fireHeld = false, focusHeld = false, fireQueued = false, jumpQueued = false;
 function turn(dx, dy, s) {
-  p.yaw -= dx * s; p.pitch = clamp(p.pitch - dy * s, -0.8, 1.5);
+  s *= S.sens; p.yaw -= dx * s; p.pitch = clamp(p.pitch - dy * s * (S.inv ? -1 : 1), -0.8, 1.5);
   look.x += dx; look.y += dy;
 }
 function start() {
@@ -181,24 +193,115 @@ function start() {
 function pause() {
   if (!running) return;
   running = false; persist(); keys.clear(); fireHeld = focusHeld = false;
-  $('menu').hidden = false; $('start').textContent = 'Weiter';
+  $('menu').hidden = false; menuInfo(); if (cloud.account()) pushCloud();
 }
 $('start').onclick = start;
 $('bStats').onclick = () => G.panel.show(() => ({ title: 'Statistik', sections: G.records.sections() }));
-$('bSave').onclick = () => {
-  persist();
-  G.panel.show(() => ({ title: 'Spielstand', note: 'Zum Sichern oder Übertragen auf ein anderes Gerät', sections: [{ rows: [
-    { name: 'Code kopieren', info: 'Legt den aktuellen Spielstand in die Zwischenablage.', action: 'Kopieren', run: () => { const c = encode(save); navigator.clipboard?.writeText(c).then(() => toast('Kopiert'), () => prompt('Code kopieren:', c)) ?? prompt('Code kopieren:', c); } },
-    { name: 'Code laden', info: 'Ersetzt den aktuellen Spielstand.', action: 'Einfügen', run: () => {
-      const c = prompt('Spielstand-Code einfügen:'); if (!c) return;
-      try { save = { ...fresh(), ...decode(c) }; apply(save); eco.clear(); G.places.reset(); G.comms.reset(); G.activities.reset(); G.base.load(); G.upgrades.apply(); weapon.energy = save.energy; persist(); G.panel.close(); }
-      catch { alert('Der Code ist ungültig.'); } } },
-  ] }] }));
-};
-$('new').onclick = () => {
-  if ($('new').dataset.sure) { save = fresh(); apply(save); eco.clear(); G.places.reset(); G.comms.reset(); G.activities.reset(); G.base.load(); G.upgrades.apply(); G.weather.reset(); persist(); $('new').textContent = 'Neu stranden'; delete $('new').dataset.sure; start(); }
-  else { $('new').dataset.sure = 1; $('new').textContent = 'Spielstand löschen? Nochmal tippen'; }
-};
+const fmtT = (s) => { s = Math.floor(s || 0); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ' h'; };
+const sumLocal = (n) => { const r = n === slot ? save : rawSlot(n); return r && (r.dist > 5 || r.play > 30) ? `Tag ${r.day} · ${fmtT(r.play)} Spielzeit` : 'leer'; };
+let cloudInfo = {}, cloudBusy = '';
+function menuInfo() {
+  const a = cloud.account();
+  $('slotinfo').textContent = `Slot ${slot} · Tag ${save.day} · ` + (a ? `HUB-Konto ${a.name}` + (cloudMsg ? ' (' + cloudMsg + ')' : ' · Cloud verbunden') : 'nur lokal gespeichert');
+  $('start').textContent = save.dist > 5 ? (running ? 'Weiter' : 'Fortsetzen') : 'Aufwachen';
+}
+function resetWorld() {
+  apply(save); eco.clear(); G.places.reset(); G.comms.reset(); G.activities.reset(); G.base.load(); G.upgrades.apply(); G.weather.reset(); weapon.energy = save.energy;
+  if (!save.akku2) { save.akku2 = true; save.energy = 500 + (save.up?.cap || 0) * 150; weapon.energy = save.energy; }
+  persist(); menuInfo();
+}
+async function openSlot(n, forceFresh) {
+  if (n !== slot) { persist(); if (cloud.account()) await pushCloud(); }
+  cloudBusy = 'Lade …'; G.panel.redraw();
+  let data = null;
+  try {
+    const loc = forceFresh ? null : rawSlot(n);
+    let c = cloudInfo[n];
+    if (cloud.account() && !forceFresh && !c) { cloudInfo = { ...cloudInfo, ...(await cloud.list()) }; c = cloudInfo[n]; }
+    if (c && (!loc || c.t > (loc.savedAt || 0) + 1000)) data = await cloud.get(n);
+    else if (loc) data = loc;
+  } catch (e) { cloudMsg = e.message; data = rawSlot(n); }
+  cloudBusy = '';
+  slot = n; save = { ...fresh(), ...(data || {}) }; save.stats = { ...fresh().stats, ...save.stats };
+  if (!data) { save.akku2 = true; }
+  resetWorld(); G.panel.redraw();
+  toast(`Slot ${n} geladen`);
+}
+async function refreshCloud() {
+  if (!cloud.account()) { cloudInfo = {}; return; }
+  try { cloudInfo = await cloud.list(); cloudMsg = ''; } catch (e) { cloudMsg = e.message; }
+  menuInfo(); G.panel.redraw();
+}
+function slotPanel() {
+  refreshCloud();
+  G.panel.show(() => {
+    const a = cloud.account();
+    const rows = [];
+    for (let n = 1; n <= cloud.SLOTS; n++) {
+      const c = cloudInfo[n];
+      rows.push({
+        name: `Slot ${n}${n === slot ? ' · aktiv' : ''}`,
+        info: `${sumLocal(n)}` + (a ? ` · Cloud: ${c ? `Tag ${c.day} · ${new Date(c.t).toLocaleString('de')}` : 'leer'}` : ''),
+        actions: [
+          { label: n === slot ? 'Zurück' : 'Laden', disabled: !!cloudBusy, run: () => n === slot ? G.panel.close() : openSlot(n) },
+          { label: 'Löschen', disabled: !!cloudBusy, run: async () => {
+            if (!confirm(`Slot ${n} wirklich löschen${a ? ' (auch in der Cloud)' : ''}?`)) return;
+            try { localStorage.removeItem(SLOTKEY(n)); } catch {}
+            if (a) { try { await cloud.remove(n); delete cloudInfo[n]; } catch (e) { cloudMsg = e.message; } }
+            if (n === slot) { await openSlot(n, true); } else G.panel.redraw();
+          } },
+        ],
+      });
+    }
+    const acc = a
+      ? [{ name: `HUB-Konto: ${a.name}`, info: cloudMsg || 'Spielstände werden automatisch in der Cloud gesichert und sind auf jedem Gerät verfügbar.', actions: [
+          { label: 'Jetzt sichern', run: () => { persist(); pushCloud().then(refreshCloud); } },
+          { label: 'Abmelden', run: () => { cloud.logout(); cloudInfo = {}; cloudMsg = ''; menuInfo(); } }] }]
+      : [{ name: 'Nicht angemeldet', info: 'Mit deinem NxS-HUB-Konto werden bis zu 3 Spielstände in der Cloud gespeichert.', actions: [
+          { label: 'Anmelden', run: async () => {
+            const u = prompt('HUB-Benutzername:'); if (!u) return; const pw = prompt('Passwort:'); if (!pw) return;
+            try { await cloud.login(u.trim(), pw); cloudMsg = ''; await pushCloud(); await refreshCloud(); toast('Angemeldet als ' + cloud.account().name); } catch (e) { alert(e.message); }
+          } },
+          { label: 'HUB öffnen', run: () => window.open(cloud.HUB_URL, '_blank') }] }];
+    return { title: 'Spielstände', note: cloudBusy || (a ? 'Cloud aktiv' : 'Nur lokal'), sections: [
+      { head: 'Slots', rows },
+      { head: 'HUB-Konto', rows: acc },
+      { head: 'Übertragen', rows: [
+        { name: 'Code kopieren', info: 'Legt den aktuellen Spielstand in die Zwischenablage.', action: 'Kopieren', run: () => { persist(); const c = encode(save); navigator.clipboard?.writeText(c).then(() => toast('Kopiert'), () => prompt('Code kopieren:', c)) ?? prompt('Code kopieren:', c); } },
+        { name: 'Code laden', info: 'Ersetzt den Spielstand im aktiven Slot.', action: 'Einfügen', run: () => {
+          const c = prompt('Spielstand-Code einfügen:'); if (!c) return;
+          try { save = { ...fresh(), ...decode(c) }; resetWorld(); G.panel.close(); } catch { alert('Der Code ist ungültig.'); } } },
+      ] },
+    ] };
+  });
+}
+$('bSlots').onclick = slotPanel;
+const cyc = (arr, v) => arr[(arr.findIndex((x) => x === v) + 1) % arr.length];
+function settingsPanel() {
+  G.panel.show(() => ({ title: 'Einstellungen', note: 'Wird automatisch gespeichert', sections: [
+    { head: 'Grafik & Anzeige', rows: [
+      { name: 'Grafikqualität', info: 'Auflösung, Sichtweite und Schatten. Niedrig hilft auf schwachen Geräten.', action: { niedrig: 'Niedrig', mittel: 'Mittel', hoch: 'Hoch' }[quality], run: () => setQuality(cyc(['niedrig', 'mittel', 'hoch'], quality)) },
+      { name: 'Sichtfeld', info: 'Größerer Wert zeigt mehr von der Umgebung.', action: S.fov + '°', run: () => { S.fov = cyc([60, 66, 74, 82, 90, 100], S.fov); saveSettings(); } },
+      { name: 'Kopfwippen beim Laufen', info: 'Aus, wenn dir beim Laufen schwindelig wird.', action: S.bob ? 'An' : 'Aus', run: () => { S.bob = !S.bob; saveSettings(); } },
+      { name: 'FPS-Anzeige', info: 'Zeigt die Bildrate oben links.', action: S.fps ? 'An' : 'Aus', run: () => { S.fps = !S.fps; $('fpsb').hidden = !S.fps; saveSettings(); } },
+    ] },
+    { head: 'Steuerung', rows: [
+      { name: 'Empfindlichkeit', info: 'Maus und Touch beim Umschauen.', action: S.sens.toFixed(2).replace(/0$/, '') + '×', run: () => { S.sens = cyc([0.5, 0.75, 1, 1.25, 1.5, 2], S.sens); saveSettings(); } },
+      { name: 'Y-Achse umkehren', info: 'Maus nach oben = nach unten schauen.', action: S.inv ? 'An' : 'Aus', run: () => { S.inv = !S.inv; saveSettings(); } },
+    ] },
+    { head: 'Ton', rows: [
+      { name: 'Lautstärke', info: 'Gesamtlautstärke von Wind, Waffe und Kreaturen.', action: Math.round(S.vol * 100) + ' %', run: () => { S.vol = cyc([0, 0.25, 0.5, 0.7, 0.85, 1], S.vol); setVolume(S.vol); saveSettings(); } },
+    ] },
+    { head: 'Zurücksetzen', rows: [
+      { name: 'Standardwerte', info: 'Setzt nur diese Einstellungen zurück, nicht den Spielstand.', action: 'Zurücksetzen', run: () => { Object.assign(S, SDEF); setVolume(S.vol); $('fpsb').hidden = true; saveSettings(); } },
+    ] },
+  ] }));
+}
+$('bSet').onclick = settingsPanel;
+$('bStats').onclick = () => G.panel.show(() => ({ title: 'Statistik', sections: G.records.sections() }));
+setVolume(S.vol); $('fpsb').hidden = !S.fps;
+// Cloud-Stand beim Start abgleichen: ist er neuer als der lokale, wird er geladen (nur im Menü, nie mitten im Spiel)
+if (cloud.account()) cloud.list().then((l) => { cloudInfo = l; const c = l[slot]; if (c && !running && c.t > (save.savedAt || 0) + 1000) openSlot(slot); else { menuInfo(); } }).catch(() => {});
 document.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => setQuality(b.dataset.q)));
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !touch) pause(); });
 addEventListener('keydown', (e) => {
@@ -411,11 +514,12 @@ function hud(dt) {
 }
 
 // ---------- Schleife ----------
-let last = performance.now(), elapsed = 0, saveT = 0, chargeT = 0, fps = 60;
+let last = performance.now(), elapsed = 0, saveT = 0, chargeT = 0, fps = 60, fpsT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, Math.min((now - last) / 1000, 0.05)); last = now; elapsed += dt;
   fps = lerp(fps, 1 / Math.max(dt, 1e-3), 0.05);
+  if (S.fps && (fpsT += dt) > 0.5) { fpsT = 0; $('fpsb').textContent = Math.round(fps) + ' FPS'; }
   let move = 0;
   if (running) {
     save.time += dt / DAY_SECONDS;
@@ -455,12 +559,12 @@ function frame(now) {
   hurtT = Math.max(0, hurtT - dt);
   fadeV = Math.max(0, fadeV - dt * 0.6); $('fade').style.opacity = fadeV;
   $('vign').style.opacity = Math.max(hurtT, save.hp < 30 ? 0.35 : 0);
-  camera.position.set(p.pos.x, p.pos.y + 1.7 + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 : 0), p.pos.z);
+  camera.position.set(p.pos.x, p.pos.y + 1.7 + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 * (S.bob ? 1 : 0) : 0), p.pos.z);
   shakeT = Math.max(0, shakeT - dt);
   p.pitch = Math.max(p.pitch, -0.8);
   camera.rotation.set(p.pitch + weapon.kick * 0.012 + (Math.random() - 0.5) * shakeT * 0.08, p.yaw + (Math.random() - 0.5) * shakeT * 0.08, 0);
   if (window.__cam) { camera.position.copy(window.__cam.p); camera.lookAt(window.__cam.t); }
-  const fov = 74 - chargeT * 10 + (move > 7.5 ? 6 : 0);
+  const fov = S.fov - chargeT * 10 + (move > 7.5 ? 6 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 8)); camera.updateProjectionMatrix(); }
 
   pbody.update(dt, p, move, camera);
@@ -482,7 +586,7 @@ function frame(now) {
   renderer.render(weapon.scene, weapon.camera);
 }
 requestAnimationFrame(frame);
-if (save.dist > 5) $('start').textContent = 'Fortsetzen';
+menuInfo();
 
 window.__pr = { G, eco, p, camera, pbody, get save() { return save; }, world, weapon, renderer, start, get fps() { return fps; }, get sun() { return sunVal; },
   tp(x, z, yaw = 0, time) { p.pos.set(x, height(x, z), z); p.yaw = yaw; if (time !== undefined) save.time = time; } };

@@ -1,9 +1,11 @@
 // Komplett synthetisiertes Audio
+let vol = 0.7;
+export function setVolume(v) { vol = v; if (master) master.gain.value = v; }
 let ctx, master, wind, windF, noiseBuf, hum, humG;
 export function initAudio() {
   if (ctx) { ctx.resume(); return; }
   ctx = new (window.AudioContext || window.webkitAudioContext)();
-  master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination);
+  master = ctx.createGain(); master.gain.value = vol; master.connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   let last = 0;
