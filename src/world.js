@@ -214,7 +214,7 @@ export class World {
         const sy = s * (0.45 + r(8) * 0.6);
         tint.setHex(ROCK_TINT[reg]).multiplyScalar(0.8 + r(9) * 0.4);
         add('rock', x, y + sy * 0.15, z, s, sy, s * (0.7 + r(10) * 0.6), (r(11) - 0.5) * 0.4, a, (r(12) - 0.5) * 0.4, tint.clone());
-        if (s > 0.8) cols.push({ x, z, r: s * 0.85, top: y + sy * 0.9, id: lastId });
+        if (s > 0.38) cols.push({ x, z, r: s * 0.8, top: y + sy * 0.9, id: lastId });
       }
     }
     for (const type in lists) {

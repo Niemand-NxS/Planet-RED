@@ -90,7 +90,8 @@ export const BUILD = {
     for (let i = 0; i < 9; i++) cable(g, [[(r(i) - 0.5) * 5, 3.2 + r(i + 1), -3 + r(i + 2) * 2], [(r(i + 3) - 0.5) * 7, 1.2, -1 + r(i + 4) * 3], [(r(i + 5) - 0.5) * 9, 0.05, 1 + r(i + 6) * 4]], 0.035 + r(i) * 0.04, i % 3 ? iron : orange);
     for (let i = 0; i < 46; i++) add(g, box(0.25 + r(i) * 1.5, 0.07, 0.2 + r(i + 30) * 0.9), [hull, hullDark, orange][i % 3], (r(i + 60) - 0.5) * 34, 0.08 + r(i + 7) * 0.2, (r(i + 90) - 0.5) * 34, r(i + 1) - 0.5, r(i + 2) * 6, r(i + 3) - 0.5);
     for (let i = 0; i < 7; i++) rock(g, -4 - r(i) * 2, -0.3, -12 + i * 2.6, 1 + r(i + 4), i, rockDark, 0.45);
-    return { crates: [[3.5, 5], [-4.5, 2]], term: [1.5, 7], walls: [[0, -2, 3.6], [0, -8, 3.6]] };
+    return { crates: [[3.5, 5], [-4.5, 2]], term: [1.5, 7], walls: [[0, -10, 3.6], [0, -7, 3.6], [0, -4, 3.6], [0.8, -1.5, 3.2], [0.8, 1.5, 3.2], [0, -12.6, 3.3], [5.5, -7, 1.6, 2.6], [8, -7, 1.8, 2.6], [10.5, -6.6, 1.6, 2], [-9, 4, 1.7, 1.4], [-11.5, 4.3, 1.2, 1.2],
+      ...Array.from({ length: 7 }, (_, i) => [-5, -12 + i * 2.6, 1.4, 2.2])] };
   },
 
   station(g) {
@@ -116,8 +117,10 @@ export const BUILD = {
     // Verbindungsröhren und Leitungen
     for (const [a, b] of [[[-6, -3], [1, -10]], [[6, -4], [1, -10]]]) {
       strut(g, hullDark, [a[0], 1.2, a[1]], [b[0], 1.2, b[1]], 0.85);
+      for (let t = 0.2; t < 0.85; t += 0.13) walls.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 1.0, 2.2]);
       for (let i = 1; i < 5; i++) { const t = i / 5, p = [a[0] + (b[0] - a[0]) * t, 1.2, a[1] + (b[1] - a[1]) * t]; add(g, new THREE.TorusGeometry(0.9, 0.08, 6, 20), iron, ...p, 0, Math.atan2(b[0] - a[0], b[1] - a[1])); }
     }
+    walls.push([0, -3, 1.2, 12]);
     cable(g, [[-2.6, 0.3, -1], [0, 0.15, 1.5], [3, 0.3, -1.5]], 0.14);
     cable(g, [[-10, 0.2, -2], [-11.5, 0.15, 3], [-7, 0.8, 7]], 0.09);
     // Gittermast
@@ -138,6 +141,8 @@ export const BUILD = {
     }
     add(g, new THREE.CapsuleGeometry(1.1, 2.4, 8, 18), orange, 11, 1.25, 1, Math.PI / 2);
     for (const z of [0, 2]) add(g, box(1.6, 0.5, 0.3), iron, 11, 0.25, z);
+    for (let i = 0; i < 4; i++) walls.push([-7 + i * 4.6, 7, 1.4, 1.5]);
+    walls.push([9.6, 1, 1.2, 2.6], [11, 1, 1.3, 2.6], [12.4, 1, 1.2, 2.6]);
     return { crates: [[-2, 3], [4, 2]], term: [-6, 3], walls };
   },
 
@@ -157,7 +162,7 @@ export const BUILD = {
       add(g, box(0.09, h * 0.7, 0.05), rune, x - Math.cos(a) * 0.68, 0.9 + h * 0.45, z - Math.sin(a) * 0.68, 0, ry);
       for (let k = 0; k < 3; k++) add(g, box(0.42, 0.07, 0.05), rune, x - Math.cos(a) * 0.69, 2 + k * 0.55, z - Math.sin(a) * 0.69, 0, ry);
       if (broken) for (let k = 0; k < 3; k++) add(g, new THREE.CylinderGeometry(0.6, 0.62, 1.2 + r(k), 6), stone, x * (0.82 - k * 0.11), 0.5, z * (0.82 - k * 0.11), Math.PI / 2, r(i + k) * 3, 0);
-      walls.push([x, z, 1]);
+      walls.push([x, z, 1.25, broken ? 3 : 10]);
     }
     // gebrochener Ringbogen über dem Altar
     for (let i = 0; i < 17; i++) {
@@ -226,7 +231,7 @@ export const BUILD = {
       rock(g, x, -0.1, z, 1.2, i, rockDark, 0.3);
       mine.push([x, z]);
     }
-    return { crates: [], mine };
+    return { crates: [], mine, walls: mine.map(([x, z]) => [x, z, 1.1, 1.3]) };
   },
 
   anlage(g) {
@@ -264,6 +269,7 @@ export const BUILD = {
     for (let i = -1; i <= 1; i++) add(g, box(1.3, 0.9, 0.08), glass, i * 1.5, F + 2, -13.95);
     for (let i = 0; i < 8; i++) add(g, box(0.16, 0.04, 0.16), windowLit, -1.8 + i * 0.5, F + 1.02, -13.3);
     const l = new THREE.PointLight(0xffc184, 60, 24, 1.5); l.position.set(0, F + 4, -7); g.add(l);
-    return { crates: [[-4, -11], [4, -11], [-4, -4]], term: [1.5, -13], floor: F, walls: [[-7.6, -2, 1], [-7.6, -6, 1], [-7.6, -10, 1], [-7.6, -14, 1], [7.6, -2, 1], [7.6, -6, 1], [7.6, -10, 1], [7.6, -14, 1]] };
+    return { crates: [[-4, -11], [4, -11], [-4, -4]], term: [1.5, -13], floor: F, walls: [[-7.6, -2, 1], [-7.6, -6, 1], [-7.6, -10, 1], [-7.6, -14, 1], [7.6, -2, 1], [7.6, -6, 1], [7.6, -10, 1], [7.6, -14, 1],
+      ...[0, 1, 2, 3].map((i) => [i % 2 ? -5.8 : 5.8, -3 - i * 3, 0.9, 2.7]), [-2, -13.6, 0.9, 1.3], [0, -13.6, 0.9, 1.3], [2, -13.6, 0.9, 1.3]] };
   },
 };

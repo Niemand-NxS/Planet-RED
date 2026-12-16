@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { height } from './regions.js';
 import { clamp, lerp, smooth } from './noise.js';
 import { sfx } from './audio.js';
-import { buildHands } from './hands.js';
+import { buildHands, buildRelaxed } from './hands.js';
 import { buildPistol } from './pistol.js';
 
 export class Weapon {
@@ -39,6 +39,7 @@ export class Weapon {
     buildPistol(this);
     buildHands(this.gun);
     this.scene.add(this.gun);
+    this.relaxed = buildRelaxed(); this.relaxed.visible = false; this.scene.add(this.relaxed);
   }
   vent() { if (this.venting <= 0 && this.heat > 0.15) { this.venting = 1.5; this.charge = 0; sfx.vent(); } }
   fire(cam, power) {
@@ -82,7 +83,9 @@ export class Weapon {
       s.life -= dt;
       const cols = world.near(p.x, p.z), steps = Math.ceil(s.vel.length() * dt / 0.45);
       let hit = false;
+      s.last ||= p.clone();
       for (let k = 0; k < steps && !hit; k++) {
+        s.last.copy(p);
         p.addScaledVector(s.vel, dt / steps);
         const got = this.onHit?.(p, s);
         if (got) { this.burstAt(p, 14, 5); sfx.hit(got > 1); if (!s.lance) hit = true; }
@@ -129,6 +132,16 @@ export class Weapon {
     this.stow = clamp(this.stow + (this.holstered ? dt : -dt) * 2.8);
     const st = smooth(0, 1, this.stow);
     this.gun.visible = this.stow < 0.98;
+    this.relaxed.visible = this.stow > 0.03;
+    if (this.relaxed.visible) {
+      const a = smooth(0.0, 1, this.stow), sw = Math.sin(this.bob) * clamp(move / 9);
+      this.relaxed.userData.hands.forEach((h) => {
+        const d = h.userData.d, ph = sw * d;
+        h.position.set(d * (narrow ? 0.085 : 0.2) + this.sway.x * 0.8 + d * run * 0.01, -0.215 - (1 - a) * 0.42 - Math.abs(Math.cos(this.bob)) * amp * 0.9 + this.sway.y + Math.sin(t * 1.3 + d) * 0.0025, -0.4 + ph * 0.07 * (1 + run * 0.6));
+        h.rotation.set(0.5 - ph * 0.22 * (1 + run) + (1 - a) * 0.5, -d * 0.1 + this.sway.x, 0);
+        h.userData.inner.rotation.z = -d * 1.1;
+      });
+    }
     this.gun.position.set(
       (narrow ? 0.085 : 0.16) + Math.sin(this.bob) * amp + this.sway.x + (Math.random() - 0.5) * shake,
       -0.128 - Math.abs(Math.cos(this.bob)) * amp + this.sway.y + Math.sin(t * 1.4) * 0.0028 - v * 0.04 - run * 0.02,

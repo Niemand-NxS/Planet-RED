@@ -43,6 +43,7 @@ function paint() {
 }
 
 let tex;
+export function skinTex() { tex ||= paint(); return tex; }
 const cache = new Map();
 // tint färbt die gemeinsame Hauttextur je Art ein
 export function burnt(tint, o = {}) {

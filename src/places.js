@@ -57,7 +57,9 @@ export function createPlaces(scene, G) {
     let term = null;
     if (info.term) { terminal(g, info.term[0], fy + (info.termY || 0), info.term[1]); term = { x: poi.x + info.term[0], z: poi.z + info.term[1], y: base + fy, log: seed % LOGS.length }; }
     const mine = (info.mine || []).map(([x, z], i) => ({ id: poi.id + ':m' + i, x: poi.x + x, z: poi.z + z }));
-    const walls = (info.walls || []).map(([x, z, R]) => ({ x: poi.x + x, z: poi.z + z, r: R, top: base + 6 }));
+    const walls = (info.walls || []).map(([x, z, R, H]) => ({ x: poi.x + x, z: poi.z + z, r: R, top: H != null ? base + fy + H : base + 6 }));
+    for (const [x, z] of info.crates) walls.push({ x: poi.x + x, z: poi.z + z, r: 0.55, top: base + fy + 0.9 });
+    if (info.term) walls.push({ x: poi.x + info.term[0], z: poi.z + info.term[1], r: 0.5, top: base + fy + (info.termY || 0) + 1.3 });
     if (info.dome) for (let a = 0; a < 6.28; a += 0.14) {
       if (Math.abs(a - Math.PI / 2) < 0.52) continue;
       walls.push({ x: poi.x + Math.cos(a) * info.dome, z: poi.z + Math.sin(a) * info.dome, r: 1.1, top: base + 6 });

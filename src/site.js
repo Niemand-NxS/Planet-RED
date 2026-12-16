@@ -33,5 +33,11 @@ export function buildSite(scene) {
     add(scene, new RoundedBoxGeometry(0.4 + r(4) * (big ? 5 : 1.4), 0.06 + r(5) * 0.2, 0.3 + r(6) * (big ? 3 : 1), 2, 0.03),
       [hull, burnt, burnt, dark][Math.floor(r(7) * 4)], x, height(x, z) + 0.1, z, (r(8) - 0.5) * 1.2, r(9) * 6.3, (r(10) - 0.5) * 1.2);
   }
-  return { pod: pod.position, colliders: [{ x: 0, z: -8, r: 2.3, top: height(0, -8) + 3 }] };
+  const colliders = [{ x: 0, z: -8, r: 2.3, top: height(0, -8) + 3 }];
+  for (let i = 10; i < 46; i += 11) {
+    const r = (s) => hash(i, s, 900), d = 9 + i * 4.2 + r(1) * 7;
+    const x = d * 0.62 + (r(2) - 0.5) * (6 + i * 0.7), z = -8 - d * 0.78 + (r(3) - 0.5) * (6 + i * 0.7);
+    colliders.push({ x, z, r: 1.4 + r(4) * 1.4, top: height(x, z) + 0.9 });
+  }
+  return { pod: pod.position, colliders };
 }

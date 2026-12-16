@@ -6,7 +6,8 @@ import { buildSite } from './site.js';
 import { height, weights, REGIONS } from './regions.js';
 import { clamp, lerp } from './noise.js';
 import { initAudio, updateAudio, sfx } from './audio.js';
-import { Ecosystem } from './creatures.js';
+import { Ecosystem, warm } from './creatures.js';
+import { PlayerBody } from './body.js';
 import { createPanel } from './panel.js';
 import { createSurvival } from './survival.js';
 import { createWeather } from './weather.js';
@@ -52,8 +53,10 @@ const G = { get save() { return save; }, get stats() { return save.stats; }, get
   hurt, grounded: () => p.ground, banner: (a, b) => showBanner(a, b), toast, interactions: [] };
 const eco = new Ecosystem(scene, G);
 G.eco = eco;
+const pbody = new PlayerBody(scene);
+setTimeout(() => warm(G), 1500);
 G.dust = (x, y, z, n, s) => weapon.burstAt(new THREE.Vector3(x, y, z), n, s);
-weapon.onHit = (pos, s) => { if (s.seen.has('hit') && !s.lance) return 0; for (const c of eco.list) if (!s.seen.has(c) && c.test(pos)) { s.seen.add(c); return eco.hit(pos, s.power); } return 0; };
+weapon.onHit = (pos, s) => { if (s.seen.has('hit') && !s.lance) return 0; for (const c of eco.list) if (!s.seen.has(c) && c.test(pos, s.last)) { s.seen.add(c); return eco.hit(pos, s.power, s.last); } return 0; };
 
 let toastT = 0, hurtT = 0;
 function toast(text) { $('toast').textContent = text; $('toast').style.opacity = 1; toastT = 3; }
@@ -458,6 +461,7 @@ function frame(now) {
   const fov = 74 - chargeT * 10 + (move > 7.5 ? 6 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 8)); camera.updateProjectionMatrix(); }
 
+  pbody.update(dt, p, move, camera);
   world.update(p.pos.x, p.pos.z, world.chunks.size < 40 ? 24 : 6);
   sky.update(save.time, camera.position, elapsed, running ? dt : 0, (12 / world.radius) * G.weather.fog);
   sky.sun.intensity *= G.weather.kind === 'sturm' ? 1 - G.weather.power * 0.75 : 1;
@@ -478,5 +482,5 @@ function frame(now) {
 requestAnimationFrame(frame);
 if (save.dist > 5) $('start').textContent = 'Fortsetzen';
 
-window.__pr = { G, eco, p, get save() { return save; }, world, weapon, renderer, start, get fps() { return fps; }, get sun() { return sunVal; },
+window.__pr = { G, eco, p, camera, pbody, get save() { return save; }, world, weapon, renderer, start, get fps() { return fps; }, get sun() { return sunVal; },
   tp(x, z, yaw = 0, time) { p.pos.set(x, height(x, z), z); p.yaw = yaw; if (time !== undefined) save.time = time; } };

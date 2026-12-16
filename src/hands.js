@@ -6,7 +6,7 @@ const C = (h) => new THREE.Color(h);
 const PALM = C(0x4a3f36), BACK = C(0x6b6258), PAD = C(0x2c2623), SEAM = C(0x1c1917);
 
 // prim: [ax,ay,az, bx,by,bz, ra, rb, farbe]
-function chain(out, pts, r0, r1, color, tip) {
+export function chain(out, pts, r0, r1, color, tip) {
   const n = pts.length - 1;
   for (let i = 0; i < n; i++) {
     const ra = r0 + (r1 - r0) * (i / n), rb = r0 + (r1 - r0) * ((i + 1) / n);
@@ -14,7 +14,7 @@ function chain(out, pts, r0, r1, color, tip) {
     if (i) out.push([...pts[i], ...pts[i], ra * 1.09, ra * 1.09, color]); // Gelenkwulst
   }
 }
-function surface(prims, cell = 0.0021, blend = 0.0055) {
+export function surface(prims, cell = 0.0021, blend = 0.0055) {
   const lo = [9, 9, 9], hi = [-9, -9, -9];
   for (const p of prims) for (let k = 0; k < 3; k++) {
     const r = Math.max(p[6], p[7]) + 0.008;
@@ -132,4 +132,39 @@ export function buildHands(gun) {
   chain(L, [wristL, [-0.072, -0.113, -0.052]], 0.028, 0.031, BACK);
   gun.add(new THREE.Mesh(surface(L), glove));
   sleeve(gun, [-0.068, -0.11, -0.056], [-0.31, -0.3, 0.28], fabric, cuff);
+}
+
+// Entspannte Hände ohne Waffe: lockere Finger, Handgelenk am Ursprung, Finger zeigen nach -z
+function relaxedHand(d) {
+  const P = [], W = [0, 0, 0];
+  const lens = [[0.042, 0.026, 0.021], [0.046, 0.029, 0.022], [0.043, 0.027, 0.021], [0.034, 0.021, 0.018]];
+  for (let i = 0; i < 4; i++) {
+    const base = 0.55 + i * 0.05, K = [d * (-0.03 + i * 0.02), -0.004 * i, -0.082], pts = [K];
+    let cur = K, th = base;
+    for (let k = 0; k < 3; k++) {
+      cur = [cur[0] + d * (i - 1.5) * 0.001, cur[1] - Math.sin(th) * lens[i][k], cur[2] - Math.cos(th) * lens[i][k]];
+      pts.push(cur); th += k ? 0.45 : 0.5;
+    }
+    const s = i === 3 ? 0.88 : 1;
+    chain(P, pts, 0.0112 * s, 0.0084 * s, PALM, PAD);
+    chain(P, [W, K], 0.022, 0.0125 * s, BACK);
+  }
+  chain(P, [[d * -0.026, -0.012, -0.03], [d * -0.05, -0.024, -0.058], [d * -0.058, -0.036, -0.088]], 0.0165, 0.0095, PALM, PAD);
+  chain(P, [W, [d * -0.026, -0.012, -0.03]], 0.021, 0.0165, BACK);
+  chain(P, [[0, 0.004, 0.05], W], 0.03, 0.027, BACK);
+  return P;
+}
+export function buildRelaxed() {
+  const glove = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.05, envMapIntensity: 0.35 });
+  const fabric = new THREE.MeshStandardMaterial({ color: 0x554e44, roughness: 0.95, side: THREE.DoubleSide, envMapIntensity: 0.3 });
+  const cuff = new THREE.MeshStandardMaterial({ color: 0x8c4426, roughness: 0.7, side: THREE.DoubleSide, envMapIntensity: 0.3 });
+  const root = new THREE.Group(), hands = [];
+  for (const d of [1, -1]) {
+    const h = new THREE.Group(), inner = new THREE.Group();
+    inner.add(new THREE.Mesh(surface(relaxedHand(d)), glove));
+    sleeve(inner, [0, 0.004, 0.045], [0, 0.004, 0.45], fabric, cuff);
+    h.add(inner); h.userData = { d, inner }; root.add(h); hands.push(h);
+  }
+  root.userData.hands = hands;
+  return root;
 }
