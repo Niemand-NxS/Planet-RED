@@ -167,7 +167,22 @@ export class Ecosystem {
       else { c.g.rotation.y = c.yaw; if (dist < 200) c.rig.update(c, dt, c.dead ? 0 : speed, pp); }
       if (c.core) c.core.visible = !c.extracted;
     }
+    this.separate(dt, pp);
     this.noises.length = 0;
+  }
+  // Gegner laufen nicht ineinander: Körper schieben sich auseinander (schwere weichen weniger), Leichen blockieren ebenfalls
+  separate(dt, pp) {
+    const L = this.list.filter((c) => !c.worm && Math.hypot(c.x - pp.x, c.z - pp.z) < 90);
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], b = L[j];
+      if (a.dead && b.dead) continue;
+      const min = (a.scale + b.scale) * 0.62, dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
+      if (d2 >= min * min) continue;
+      const d = Math.sqrt(d2) || 1e-3, nx = d2 > 1e-6 ? dx / d : Math.cos(i), nz = d2 > 1e-6 ? dz / d : Math.sin(i), o = Math.min(min - d, 1.5);
+      const wa = a.dead ? 0 : 1 / (a.scale * a.scale + 0.2), wb = b.dead ? 0 : 1 / (b.scale * b.scale + 0.2), w = wa + wb || 1;
+      const k = Math.min(1, dt * 12 + 0.25);
+      a.x -= nx * o * (wa / w) * k; a.z -= nz * o * (wa / w) * k; b.x += nx * o * (wb / w) * k; b.z += nz * o * (wb / w) * k;
+    }
   }
   // Felsen, Wände und Bauten blockieren; sichere Höhlen bleiben komplett verschlossen
   collide(c) {

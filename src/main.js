@@ -4,9 +4,10 @@ import { Sky, DAY_SECONDS } from './sky.js';
 import { Weapon } from './weapon.js';
 import { buildSite } from './site.js';
 import { height, weights, REGIONS } from './regions.js';
-import { clamp, lerp } from './noise.js';
+import { clamp, lerp, smooth } from './noise.js';
 import { initAudio, updateAudio, sfx, setVolume } from './audio.js';
 import * as cloud from './cloud.js';
+import { createStation } from './station.js';
 import { Ecosystem, warm } from './creatures.js';
 import { PlayerBody } from './body.js';
 import { createPanel } from './panel.js';
@@ -182,13 +183,36 @@ setQuality(quality);
 const keys = new Set(), look = { x: 0, y: 0 }, stick = { x: 0, y: 0 };
 let running = false, fireHeld = false, focusHeld = false, fireQueued = false, jumpQueued = false;
 function turn(dx, dy, s) {
+  if (intro) return;
   s *= S.sens; p.yaw -= dx * s; p.pitch = clamp(p.pitch - dy * s * (S.inv ? -1 : 1), -0.8, 1.5);
   look.x += dx; look.y += dy;
 }
+const station = createStation();
+$('skip').onclick = () => endIntro();
+let started = false, intro = null;
+const IN_LINES = [[1.8, '… atmen.'], [4.4, 'Alles dreht sich. Sand im Mund.'], [7.8, 'Das Landemodul ist zerstört. Die Crew kann mich nicht hören.'], [11.6, 'Aufstehen. Zuerst zur Kapsel.']];
+const IN_END = 14.5;
+const EYES = [[0, 0], [1.4, 0], [2.2, 0.28], [2.7, 0.28], [3.0, 0], [3.8, 0], [4.6, 0.6], [5.4, 0.6], [5.8, 0.05], [6.3, 0.05], [7.3, 1], [999, 1]];
+const eyeOpen = (t) => { for (let i = 1; i < EYES.length; i++) if (t <= EYES[i][0]) { const [a, b] = [EYES[i - 1], EYES[i]], k = smooth(a[0], b[0], t); return lerp(a[1], b[1], k); } return 1; };
+function beginIntro() {
+  intro = { t: 0, line: -1, pitch0: p.pitch };
+  $('lids').classList.add('on'); $('hud').hidden = true; weapon.scene.visible = false; pbody.g.visible = false; $('skip').style.opacity = 1;
+  setTimeout(() => { if ($('skip')) $('skip').style.opacity = 0; }, 6000);
+}
+function endIntro() {
+  if (!intro) return;
+  intro = null; save.intro = true;
+  $('lids').classList.remove('on'); $('sub').style.opacity = 0; $('skip').style.opacity = 0; $('c').style.filter = '';
+  $('hud').hidden = false; weapon.scene.visible = true; pbody.g.visible = true; persist();
+}
 function start() {
   initAudio(); running = true;
-  $('menu').hidden = true; $('hud').hidden = false;
+  $('menu').hidden = true;
   if (!touch) $('c').requestPointerLock?.()?.catch?.(() => {});
+  if (started) { $('hud').hidden = false; return; }
+  started = true;
+  if (save.dist > 5) save.intro = true;
+  if (!save.intro) beginIntro(); else { $('hud').hidden = false; fadeV = 1; }
 }
 function pause() {
   if (!running) return;
@@ -206,6 +230,7 @@ function menuInfo() {
   $('start').textContent = save.dist > 5 ? (running ? 'Weiter' : 'Fortsetzen') : 'Aufwachen';
 }
 function resetWorld() {
+  if (save.dist > 5) save.intro = true;
   apply(save); eco.clear(); G.places.reset(); G.comms.reset(); G.activities.reset(); G.base.load(); G.upgrades.apply(); G.weather.reset(); weapon.energy = save.energy;
   if (!save.akku2) { save.akku2 = true; save.energy = 500 + (save.up?.cap || 0) * 150; weapon.energy = save.energy; }
   persist(); menuInfo();
@@ -305,6 +330,7 @@ if (cloud.account()) cloud.list().then((l) => { cloudInfo = l; const c = l[slot]
 document.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => setQuality(b.dataset.q)));
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !touch) pause(); });
 addEventListener('keydown', (e) => {
+  if (intro && running) { if (['Escape', 'Space', 'Enter'].includes(e.code)) { e.preventDefault(); endIntro(); } return; }
   if (G.panel.open) { if (['KeyI', 'KeyJ', 'Tab', 'Escape'].includes(e.code)) { e.preventDefault(); G.panel.close(); } return; }
   if (e.code === 'Escape' || e.code === 'KeyP') pause();
   if (!running) return;
@@ -402,6 +428,7 @@ function updateAction(dt) {
 // ---------- Spieler ----------
 function movePlayer(dt) {
   let f = -stick.y, s = stick.x;
+  if (intro) { f = s = 0; }
   if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) s += 1;
@@ -532,6 +559,7 @@ function frame(now) {
       chargeT = 0;
     }
     weapon.charge = chargeT;
+    if (intro) { fireQueued = false; fireHeld = false; focusHeld = false; chargeT = 0; }
     if (weapon.holstered && fireQueued) weapon.holstered = false;
     else if (!focusHeld && (fireQueued || fireHeld)) weapon.fire(camera, 0);
     fireQueued = false;
@@ -559,10 +587,21 @@ function frame(now) {
   hurtT = Math.max(0, hurtT - dt);
   fadeV = Math.max(0, fadeV - dt * 0.6); $('fade').style.opacity = fadeV;
   $('vign').style.opacity = Math.max(hurtT, save.hp < 30 ? 0.35 : 0);
-  camera.position.set(p.pos.x, p.pos.y + 1.7 + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 * (S.bob ? 1 : 0) : 0), p.pos.z);
+  let eyeH = 1.7;
+  if (intro) {
+    const t = (intro.t += dt), up = smooth(8.4, 12.6, t);
+    eyeH = lerp(0.28, 1.7, up);
+    $('lids').children[0].style.height = $('lids').children[1].style.height = (50 * (1 - eyeOpen(t))) + '%';
+    $('c').style.filter = `blur(${(9 * (1 - smooth(2.5, 9, t))).toFixed(1)}px) brightness(${(0.65 + 0.35 * smooth(1, 9, t)).toFixed(2)})`;
+    const li = IN_LINES.reduce((r, l, i) => (t >= l[0] ? i : r), -1);
+    if (li !== intro.line) { intro.line = li; $('sub').textContent = li >= 0 ? IN_LINES[li][1] : ''; $('sub').style.opacity = li >= 0 ? 1 : 0; }
+    if (t > IN_END - 1.2) $('sub').style.opacity = 0;
+    if (t > IN_END) endIntro();
+  }
+  camera.position.set(p.pos.x, p.pos.y + eyeH + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 * (S.bob ? 1 : 0) : 0), p.pos.z);
   shakeT = Math.max(0, shakeT - dt);
   p.pitch = Math.max(p.pitch, -0.8);
-  camera.rotation.set(p.pitch + weapon.kick * 0.012 + (Math.random() - 0.5) * shakeT * 0.08, p.yaw + (Math.random() - 0.5) * shakeT * 0.08, 0);
+  if (intro) { const t = intro.t, up = smooth(8.4, 12.6, t); camera.rotation.set(lerp(1.05 + Math.sin(t * 0.5) * 0.05, intro.pitch0, up), p.yaw + Math.sin(t * 0.4) * 0.12 * (1 - up), Math.sin(t * 0.7) * 0.1 * (1 - up)); } else camera.rotation.set(p.pitch + weapon.kick * 0.012 + (Math.random() - 0.5) * shakeT * 0.08, p.yaw + (Math.random() - 0.5) * shakeT * 0.08, 0);
   if (window.__cam) { camera.position.copy(window.__cam.p); camera.lookAt(window.__cam.t); }
   const fov = S.fov - chargeT * 10 + (move > 7.5 ? 6 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 8)); camera.updateProjectionMatrix(); }
@@ -580,6 +619,7 @@ function frame(now) {
   if (running) { hud(dt); camera.updateMatrixWorld(); G.quests.draw(camera); }
   $('cross').hidden = weapon.holstered;
 
+  if (!started) { station.update(dt); station.render(renderer); return; }
   renderer.clear();
   renderer.render(scene, camera);
   renderer.clearDepth();

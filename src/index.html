@@ -33,7 +33,7 @@ button:hover{background:rgba(238,227,211,.1)}
 #prompt i{position:absolute;left:0;bottom:0;height:3px;background:#d9974f;width:0}
 #toast{position:absolute;pointer-events:none;width:100%;text-align:center;top:68%;opacity:0;transition:opacity .4s;font-size:13px}
 #vign{position:absolute;inset:0;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,transparent 45%,rgba(120,20,8,.85));z-index:-1}
-#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
+#lids{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0}#lids.on{opacity:1}#lids i{position:absolute;left:0;width:100%;height:50%;background:#000}#lids i:first-child{top:0;box-shadow:0 8px 40px 20px #000}#lids i:last-child{bottom:0;box-shadow:0 -8px 40px 20px #000}#sub{position:fixed;left:6%;right:6%;bottom:16%;text-align:center;font-size:18px;color:#e6d8c6;opacity:0;transition:opacity 1.2s;z-index:7;pointer-events:none;text-shadow:0 1px 8px #000;letter-spacing:.03em}#skip{pointer-events:auto;cursor:pointer;position:fixed;right:18px;bottom:14px;font-size:12px;color:#a8998a;opacity:0;transition:opacity 1s;z-index:7}#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
 #panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,94vw);max-height:88vh;display:flex;flex-direction:column;background:rgba(24,16,12,.97);border-left:3px solid #a4502a;z-index:4}
 #panel header{display:flex;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid rgba(238,227,211,.15)}#panel h2{font-weight:400;font-size:16px;letter-spacing:.2em;text-transform:uppercase;flex:1}
 #pNote{font-size:12px;color:#c98f63}#pClose{padding:5px 12px;font-size:12px}#pBody{overflow:auto;padding:6px 18px 16px}
@@ -75,6 +75,7 @@ button:hover{background:rgba(238,227,211,.1)}
 </div>
 <div id="stick"><i></i></div>
 <div id="fade"></div>
+<div id="lids"><i></i><i></i></div><div id="sub"></div><div id="skip">Leertaste: überspringen</div>
 <div id="panel" hidden><header><h2 id="pTitle"></h2><span id="pNote"></span><button id="pClose">Schließen</button></header><div id="pBody"></div></div>
 <div id="log" hidden>
   <h2>BORDLOG · RETTUNGSKAPSEL 3</h2>
