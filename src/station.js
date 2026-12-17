@@ -1,6 +1,7 @@
 // Menühintergrund: Blick aus dem Fenster der Raumstation auf den Wüstenplaneten
 import * as THREE from 'three';
-import { fbm, clamp, smooth } from './noise.js';
+import { fbm, smooth } from './noise.js';
+import { Sky } from './sky.js';
 
 function planetTextures() {
   const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -46,12 +47,8 @@ export function createStation() {
   const sun = new THREE.DirectionalLight(0xfff0dc, 3.2); sun.position.set(-70, 36, 30); scene.add(sun);
   scene.add(new THREE.AmbientLight(0x3a3540, 1.4));
 
-  // Sterne
-  const sp = new Float32Array(2400 * 3);
-  for (let i = 0; i < 2400; i++) { const a = Math.random() * 6.283, e = Math.acos(2 * Math.random() - 1); sp.set([Math.sin(e) * Math.cos(a) * 600, Math.cos(e) * 600, Math.sin(e) * Math.sin(a) * 600], i * 3); }
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xf0e8e0, size: 1.5, sizeAttenuation: false, fog: false })));
-
+  // Himmel: derselbe wie im Spiel, mitten in der Nacht (Sterne, Mond, Ringplanet, Mutterschiff)
+  const sky = new Sky(scene); sky.sun.intensity = 0;
   // Planet
   const [tx, tc] = planetTextures();
   const planet = new THREE.Group(); planet.position.set(22, -80, -104); scene.add(planet);
@@ -81,24 +78,6 @@ export function createStation() {
   for (const z of [-2.2, 0, 2.2]) { mk(new THREE.BoxGeometry(2.6, 0.04, 1.8), cell, 0, 0.18, z); mk(new THREE.BoxGeometry(2.6, 0.04, 1.8), cell, 0, -0.18, z).rotation.x = 0; }
   arm.rotation.set(0.15, -0.5, 0.1);
 
-  // Innen: Fensterrahmen, Konsole
-  const wall = new THREE.Shape(); wall.moveTo(-6, -4); wall.lineTo(6, -4); wall.lineTo(6, 4); wall.lineTo(-6, 4); wall.lineTo(-6, -4);
-  const hole = new THREE.Path(), hw = 1.02, hh = 0.56, hr = 0.14;
-  hole.moveTo(-hw + hr, -hh); hole.lineTo(hw - hr, -hh); hole.quadraticCurveTo(hw, -hh, hw, -hh + hr); hole.lineTo(hw, hh - hr); hole.quadraticCurveTo(hw, hh, hw - hr, hh);
-  hole.lineTo(-hw + hr, hh); hole.quadraticCurveTo(-hw, hh, -hw, hh - hr); hole.lineTo(-hw, -hh + hr); hole.quadraticCurveTo(-hw, -hh, -hw + hr, -hh);
-  wall.holes.push(hole);
-  const inner = new THREE.MeshStandardMaterial({ color: 0x3b3835, metalness: 0.5, roughness: 0.65 });
-  const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(wall, { depth: 0.22, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 }), inner);
-  frame.position.z = -1.3; scene.add(frame);
-  const lite = new THREE.PointLight(0xffb070, 2.2, 6); lite.position.set(0, 0.2, 0.4); scene.add(lite);
-  // Strebe und Nieten
-  const strut = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.2, 0.1), inner); strut.position.set(0.62, 0, -1.2); scene.add(strut);
-  const rivet = new THREE.SphereGeometry(0.014, 6, 4), rm = new THREE.MeshStandardMaterial({ color: 0x6a665f, metalness: 0.7, roughness: 0.4 });
-  for (let i = 0; i < 26; i++) { const t = i / 26 * 6.283; for (const k of [1.18, 1.34]) { const r = new THREE.Mesh(rivet, rm); r.position.set(Math.cos(t) * hw * k * 1.05, Math.sin(t) * hh * k * 1.12, -1.07); scene.add(r); } }
-  // Konsole unten mit gedämpften Anzeigen
-  const desk = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.35, 0.9), inner); desk.position.set(0, -0.78, -0.55); desk.rotation.x = -0.22; scene.add(desk);
-  const scr = [['ORBIT  412 KM', 'SCAN  ROTER PLANET', 'KAPSEL: ---'], ['CREW  4 / 4', 'FUNK  AUSGEFALLEN', 'TAG 01'], ['WETTER  STAUB', 'LUFT  42 C', 'KERN  OK']];
-  scr.forEach((l, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.31), new THREE.MeshBasicMaterial({ map: panelTex(l), color: 0xb89a82 })); m.position.set(-0.8 + i * 0.8, -0.64, -0.2); m.rotation.x = -0.75; scene.add(m); });
   let t = 0, mx = 0, my = 0;
   addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; });
   return {
@@ -106,9 +85,9 @@ export function createStation() {
     update(dt) {
       t += dt;
       surf.rotation.y += dt * 0.006; clouds.rotation.y += dt * 0.012; arm.rotation.z = 0.1 + Math.sin(t * 0.15) * 0.05; arm.rotation.y -= dt * 0.01;
-      camera.position.set(mx * 0.12 + Math.sin(t * 0.21) * 0.03, -my * 0.06 + Math.sin(t * 0.17) * 0.02, 0.1);
+      camera.position.set(mx * 0.5 + Math.sin(t * 0.21) * 0.1, -my * 0.25 + Math.sin(t * 0.17) * 0.06, 0);
       camera.lookAt(0, -0.02, -3);
-      lite.intensity = 2.0 + Math.sin(t * 0.7) * 0.08;
+      sky.update(0.0, camera.position, t, dt, 0); sky.sun.intensity = 0; sky.hemi.intensity = 0.25;
     },
     render(renderer) { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.clear(); renderer.render(scene, camera); },
   };
