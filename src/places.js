@@ -23,16 +23,31 @@ export const LOGS = [
   'Letzter Eintrag. Wir gehen nach unten. Oben ist der Planet, unten ist es wenigstens still.',
 ];
 
+// Kiste: Korpus auf Kufen, Eckpfosten, Klappdeckel mit Scharnier hinten (keine deckungsgleichen Flächen)
+const crateMat = M(0xb3a88f, 0.35, 0.65);
 function crate(g, x, y, z, ry) {
   const c = new THREE.Group(); c.position.set(x, y, z); c.rotation.y = ry; g.add(c);
-  add(c, box(1.1, 0.6, 0.7), mats.hull, 0, 0.3, 0);
-  add(c, box(1.14, 0.1, 0.74), mats.orange, 0, 0.45, 0);
-  c.userData.lid = add(c, box(1.1, 0.14, 0.7), mats.dark, 0, 0.66, 0);
+  add(c, box(0.98, 0.42, 0.6), crateMat, 0, 0.29, 0);
+  for (const sz of [-0.2, 0.2]) add(c, box(1.04, 0.08, 0.1), mats.dark, 0, 0.04, sz);
+  for (const sx of [-0.47, 0.47]) for (const sz of [-0.27, 0.27]) add(c, box(0.1, 0.44, 0.1), mats.dark, sx, 0.29, sz);
+  add(c, box(0.46, 0.12, 0.03), mats.orange, 0, 0.3, 0.31);
+  add(c, box(0.12, 0.09, 0.05), mats.dark, 0, 0.47, 0.31);
+  const lid = new THREE.Group(); lid.position.set(0, 0.5, -0.3); c.add(lid);
+  add(lid, box(1.04, 0.1, 0.64), mats.dark, 0, 0.0, 0.3);
+  add(lid, box(0.5, 0.05, 0.1), mats.orange, 0, 0.06, 0.3);
+  c.userData.lid = lid;
   return c;
 }
-function terminal(g, x, y, z) {
-  add(g, box(0.5, 1.1, 0.35), mats.dark, x, y + 0.55, z);
-  add(g, box(0.42, 0.3, 0.05), mats.lamp, x, y + 0.95, z + 0.19, -0.3);
+// E-Plakette: flache Tafel, liegt auf dem Boden; Bildschirm glimmt gedämpft, bis sie gelesen wurde
+const plateMat = M(0x2b292b, 0.6, 0.5);
+function plaque(g, x, y, z, ry, read) {
+  const c = new THREE.Group(); c.position.set(x, y, z); c.rotation.y = ry; g.add(c);
+  add(c, box(0.5, 0.04, 0.34), plateMat, 0, 0.02, 0);
+  add(c, box(0.5, 0.045, 0.05), mats.orange, 0, 0.0225, 0.2);
+  const lamp = mats.lamp.clone(); lamp.emissiveIntensity = read ? 0.15 : 0.9;
+  const scr = add(c, new THREE.PlaneGeometry(0.4, 0.24), lamp, 0, 0.0415, -0.02, -Math.PI / 2);
+  scr.castShadow = false; c.userData.lamp = lamp;
+  return c;
 }
 export function createPlaces(scene, G) {
   const live = new Map();
@@ -49,17 +64,34 @@ export function createPlaces(scene, G) {
     g.position.set(poi.x, base, poi.z); scene.add(g);
     merge(g);
     const fy = info.floor || 0;
-    const crates = info.crates.map(([x, z], i) => {
-      const id = poi.id + ':' + i, m = crate(g, x, fy, z, r(i + 200) * 3);
-      if (done(id)) m.userData.lid.rotation.x = -0.9;
-      return { id, x: poi.x + x, z: poi.z + z, y: base + fy, m };
+    // Kisten und Plakette so setzen, dass sie nichts durchdringen: Abstand zu Wänden, Kuppelring, Kristallen und untereinander
+    const obst = (info.walls || []).map(([x, z, R]) => [x, z, R]);
+    for (const [x, z] of info.mine || []) obst.push([x, z, 1.1]);
+    if (info.dome) for (let a = 0; a < 6.28; a += 0.14) obst.push([Math.cos(a) * info.dome, Math.sin(a) * info.dome, 1.1]);
+    const free = (x, z, rr) => {
+      const ok = (px, pz) => obst.every(([ox, oz, R]) => Math.hypot(px - ox, pz - oz) >= R + rr);
+      if (ok(x, z)) { obst.push([x, z, rr]); return [x, z]; }
+      for (let i = 1; i < 90; i++) { const a = i * 2.4, d = 0.45 * Math.sqrt(i) * 1.4; const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (ok(px, pz)) { obst.push([px, pz, rr]); return [px, pz]; } }
+      obst.push([x, z, rr]); return [x, z];
+    };
+    // Bodenhöhe: im Freien folgt alles dem Gelände (kleinster Wert unter der Grundfläche, damit nichts schwebt)
+    const gy = (x, z, rad) => info.floor != null || poi.type === 'anlage' ? fy : Math.min(height(poi.x + x, poi.z + z), height(poi.x + x + rad, poi.z + z), height(poi.x + x - rad, poi.z + z), height(poi.x + x, poi.z + z + rad), height(poi.x + x, poi.z + z - rad)) - base;
+    const cpos = info.crates.map(([x, z]) => free(x, z, 0.62));
+    const crates = cpos.map(([x, z], i) => {
+      const id = poi.id + ':' + i, ly = gy(x, z, 0.5), m = crate(g, x, ly, z, r(i + 200) * 3);
+      if (done(id)) m.userData.lid.rotation.x = -1.8;
+      return { id, x: poi.x + x, z: poi.z + z, y: base + ly, m };
     });
-    let term = null;
-    if (info.term) { terminal(g, info.term[0], fy + (info.termY || 0), info.term[1]); term = { x: poi.x + info.term[0], z: poi.z + info.term[1], y: base + fy, log: seed % LOGS.length }; }
+    let term = null, tpos = null;
+    if (info.term) {
+      tpos = free(info.term[0], info.term[1], 0.42);
+      const ly = info.termY != null ? fy + info.termY : gy(tpos[0], tpos[1], 0.3), log = seed % LOGS.length, rd = G.save.logs.includes(log);
+      const m = plaque(g, tpos[0], ly + 0.01, tpos[1], r(300) * 6, rd);
+      term = { x: poi.x + tpos[0], z: poi.z + tpos[1], y: base + ly, log, m };
+    }
     const mine = (info.mine || []).map(([x, z], i) => ({ id: poi.id + ':m' + i, x: poi.x + x, z: poi.z + z }));
     const walls = (info.walls || []).map(([x, z, R, H]) => ({ x: poi.x + x, z: poi.z + z, r: R, top: H != null ? base + fy + H : base + 6 }));
-    for (const [x, z] of info.crates) walls.push({ x: poi.x + x, z: poi.z + z, r: 0.55, top: base + fy + 0.9 });
-    if (info.term) walls.push({ x: poi.x + info.term[0], z: poi.z + info.term[1], r: 0.5, top: base + fy + (info.termY || 0) + 1.3 });
+    for (const c of crates) walls.push({ x: c.x, z: c.z, r: 0.55, top: c.y + 0.62 });
     if (info.dome) for (let a = 0; a < 6.28; a += 0.14) {
       if (Math.abs(a - Math.PI / 2) < 0.52) continue;
       walls.push({ x: poi.x + Math.cos(a) * info.dome, z: poi.z + Math.sin(a) * info.dome, r: 1.1, top: base + 6 });
@@ -75,7 +107,7 @@ export function createPlaces(scene, G) {
   }
 
   function loot(c, place) {
-    G.save.looted.push(c.id); c.m.userData.lid.rotation.x = -0.9; G.sfx.gather(); G.save.stats.crates++;
+    G.save.looted.push(c.id); c.m.userData.lid.rotation.x = -1.8; G.sfx.gather(); G.save.stats.crates++;
     const seed = Math.abs(Math.floor(c.x * 3 + c.z * 11));
     const got = [], give = (k, n) => { n = Math.min(n, G.space()); if (n > 0) { G.save.inv[k] = (G.save.inv[k] || 0) + n; got.push(n + '× ' + G.ITEMS[k]); } };
     give('schrott', 2 + (seed % 3));
@@ -95,9 +127,10 @@ export function createPlaces(scene, G) {
     for (const pl of live.values()) {
       for (const c of pl.crates) if (!done(c.id) && Math.hypot(c.x - p.x, c.z - p.z) < 2.2 && Math.abs(c.y - p.y) < 2.5) return { label: 'Kiste öffnen', hold: 0.8, run: () => loot(c, pl) };
       const t = pl.term;
-      if (t && Math.hypot(t.x - p.x, t.z - p.z) < 2 && Math.abs(t.y - p.y) < 2.5) return { label: 'Aufzeichnung lesen', run: () => {
+      if (t && Math.hypot(t.x - p.x, t.z - p.z) < 1.8 && Math.abs(t.y - p.y) < 2.5) return { label: 'E-Plakette lesen', run: () => {
+        t.m.userData.lamp.emissiveIntensity = 0.15;
         if (!G.save.logs.includes(t.log)) G.save.logs.push(t.log);
-        G.sfx.read(); G.panel.show(() => ({ title: TYPES[pl.poi.type].name, note: `${G.save.logs.length}/${LOGS.length} Funde`, sections: [{ rows: [{ name: 'Aufzeichnung', info: LOGS[t.log] }] }] })); } };
+        G.sfx.read(); G.panel.show(() => ({ title: TYPES[pl.poi.type].name, note: `${G.save.logs.length}/${LOGS.length} Funde`, sections: [{ rows: [{ name: 'E-Plakette', info: LOGS[t.log] }] }] })); } };
       for (const m of pl.mine) if (G.save.mined[m.id] !== G.save.day && Math.hypot(m.x - p.x, m.z - p.z) < 2.2) return { label: 'Kristalle abbauen', hold: 2.2, run: () => {
         const n = Math.min(2, G.space()); if (!n) return G.toast('Rucksack voll');
         G.save.mined[m.id] = G.save.day; G.save.inv.kristall = (G.save.inv.kristall || 0) + n; G.sfx.gather(); G.toast(n + '× Energiekristall'); } };
