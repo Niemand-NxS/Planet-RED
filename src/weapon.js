@@ -6,6 +6,7 @@ import { clamp, lerp, smooth } from './noise.js';
 import { sfx } from './audio.js';
 import { buildHands, buildRelaxed } from './hands.js';
 import { buildPistol } from './pistol.js';
+import { buildTorch } from './torch.js';
 
 export class Weapon {
   constructor(renderer, scene) {
@@ -39,6 +40,7 @@ export class Weapon {
     buildPistol(this);
     buildHands(this.gun);
     this.scene.add(this.gun);
+    this.torch = buildTorch(this); this.scene.add(this.torch.g); this.torchOn = 0; this.torchShow = 0;
     this.relaxed = buildRelaxed(); this.relaxed.visible = false; this.scene.add(this.relaxed);
   }
   vent() { if (this.venting <= 0 && this.heat > 0.15) { this.venting = 1.5; this.charge = 0; sfx.vent(); } }
@@ -139,17 +141,19 @@ export class Weapon {
       this.relaxed.userData.hands.forEach((h) => {
         const d = h.userData.d, ph = sw * d;
         h.position.set(d * (narrow ? 0.085 : 0.2) + this.sway.x * 0.8 + d * run * 0.01, -0.215 - (1 - a) * 0.42 - Math.abs(Math.cos(this.bob)) * amp * 0.9 + this.sway.y + Math.sin(t * 1.3 + d) * 0.0025, -0.4 + ph * 0.07 * (1 + run * 0.6));
+        h.visible = !(d < 0 && this.torchShow > 0.3);
         h.rotation.set(0.5 - ph * 0.22 * (1 + run) + (1 - a) * 0.5, -d * 0.1 + this.sway.x, 0);
         h.userData.inner.rotation.z = -d * 1.1;
       });
     }
     this.gun.position.set(
-      (narrow ? 0.085 : 0.16) + Math.sin(this.bob) * amp + this.sway.x + (Math.random() - 0.5) * shake,
-      -0.128 - Math.abs(Math.cos(this.bob)) * amp + this.sway.y + Math.sin(t * 1.4) * 0.0028 - v * 0.04 - run * 0.02,
-      -0.53 + this.kick * 0.05);
+      (narrow ? 0.07 : 0.135) + Math.sin(this.bob) * amp + this.sway.x + (Math.random() - 0.5) * shake,
+      -0.118 - Math.abs(Math.cos(this.bob)) * amp + this.sway.y + Math.sin(t * 1.4) * 0.0028 - v * 0.04 - run * 0.02,
+      -0.5 + this.kick * 0.05);
     this.gun.position.y -= st * 0.42; this.gun.position.x += st * 0.14;
     this.gun.rotation.set(this.kick * 0.09 + v * 0.35 + this.sway.y - run * 0.12, this.sway.x * 1.6 + 0.09 + run * 0.35, -v * 0.6 + this.sway.x);
     this.gun.rotation.x -= st * 1.0; this.gun.rotation.z -= st * 0.6;
+    this.torch.update(dt, t, this, narrow, move, run);
     this.vanes.forEach((p) => { p.rotation.z = p.userData.s * lerp(-1.55, -0.75, Math.max(this.open, v)); });
     const e = this.energy / this.max;
     this.coreMat.emissiveIntensity = 0.08 + e * 0.75 + this.charge * 1.8 + (this.charging ? Math.sin(t * 5) * 0.12 : 0);

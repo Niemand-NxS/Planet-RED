@@ -42,7 +42,6 @@ function solve(m) {
 export function createCave(G) {
   const scene = G.scene;
   const torch = new THREE.PointLight(0xffa04a, 0, 30, 1.3); torch.castShadow = false; scene.add(torch);
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.13, 8), new THREE.MeshBasicMaterial({ color: 0xffb060 })); flame.visible = false; scene.add(flame);
   const state = { active: false, built: false, group: null, rects: [], torchT: 0, lit: false, resin: [], path: [], t: 0, shaft: null };
   const rock = detail('rock', 0x5b463a, { side: THREE.DoubleSide }), dark = detail('rock', 0x2a201a);
   const resinM = new THREE.MeshStandardMaterial({ color: 0x3a2410, roughness: 0.35, metalness: 0.1 });
@@ -122,7 +121,7 @@ export function createCave(G) {
     spawnFoes();
   }
   function exit() {
-    state.active = false; torch.intensity = 0; flame.visible = false; state.lit = false; state.torchT = 0;
+    state.active = false; torch.intensity = 0; G.weapon.torchOn = 0; state.lit = false; state.torchT = 0;
     if (state.group) state.group.visible = false;
     for (const r of state.resin) r.g.visible = false;
     G.eco.clear();
@@ -156,8 +155,10 @@ export function createCave(G) {
         else if (state.torchT < 25 && Math.floor(state.torchT * 2) % 8 === 0) G.toast('Die Fackel flackert – such neues Harz');
       }
       const on = state.lit ? Math.min(1, state.torchT / 4) : 0, fl = 0.9 + Math.sin(state.t * 23) * 0.05 + Math.sin(state.t * 9.1) * 0.05;
-      torch.intensity = 16 * on * fl; torch.position.copy(camera.position).add(new THREE.Vector3(0, 0.2, 0));
-      flame.visible = on > 0.02; if (flame.visible) { const v = new THREE.Vector3(-0.38, -0.12, -0.9).applyMatrix4(camera.matrixWorld); flame.position.copy(v); flame.scale.set(1, 0.8 + fl * 0.4, 1); }
+      torch.intensity = 16 * on * fl; G.weapon.torchOn = on;
+      // Weltlicht sitzt an der Flamme der Fackel in der linken Hand
+      if (G.weapon.flameCam) torch.position.copy(G.weapon.flameCam).applyMatrix4(camera.matrixWorld).addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion), 0.25);
+      else torch.position.copy(camera.position);
       for (const r of state.resin) if (!r.taken) r.g.children[4].scale.setScalar(1 + Math.sin(state.t * 3 + r.x) * 0.25);
     },
     // Licht und Nebel der Höhle (nach dem Himmel setzen)

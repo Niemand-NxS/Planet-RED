@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { noise } from './noise.js';
 
 const C = (h) => new THREE.Color(h);
-const PALM = C(0x4a3f36), BACK = C(0x6b6258), PAD = C(0x2c2623), SEAM = C(0x1c1917);
+export const PALM = C(0x4a3f36), BACK = C(0x6b6258), PAD = C(0x2c2623), SEAM = C(0x1c1917);
 
 // prim: [ax,ay,az, bx,by,bz, ra, rb, farbe]
 export function chain(out, pts, r0, r1, color, tip) {
@@ -81,7 +81,7 @@ export function surface(prims, cell = 0.0021, blend = 0.0055) {
   return geo;
 }
 
-function sleeve(parent, from, to, mat, cuffMat) {
+export function sleeve(parent, from, to, mat, cuffMat) {
   const a = new THREE.Vector3(...from), d = new THREE.Vector3(...to).sub(a), len = d.length();
   const geo = new THREE.CylinderGeometry(0.058, 0.033, len, 28, 40, true).translate(0, len / 2, 0);
   const p = geo.attributes.position;
@@ -119,19 +119,6 @@ export function buildHands(gun) {
   chain(R, [wristR, [0.056, -0.138, 0.238]], 0.029, 0.031, BACK);
   gun.add(new THREE.Mesh(surface(R), glove));
   sleeve(gun, [0.053, -0.134, 0.232], [0.2, -0.3, 0.5], fabric, cuff);
-
-  // Linke Hand stützt den Lauf
-  const L = [], wristL = [-0.047, -0.094, -0.078];
-  for (let i = 0; i < 4; i++) {
-    const z = -0.172 + i * 0.0235, s = i === 3 ? 0.86 : i === 0 ? 0.93 : 1;
-    const kn = [-0.026, -0.071, z];
-    chain(L, [kn, [0.006, -0.071, z - 0.003], [0.031, -0.058, z - 0.004], [0.034, -0.033, z - 0.004]], 0.0112 * s, 0.0083 * s, PALM, PAD);
-    chain(L, [wristL, kn], 0.022, 0.0125 * s, BACK);
-  }
-  chain(L, [wristL, [-0.042, -0.061, -0.098], [-0.037, -0.043, -0.127], [-0.033, -0.033, -0.155]], 0.019, 0.0093, PALM, PAD);
-  chain(L, [wristL, [-0.072, -0.113, -0.052]], 0.028, 0.031, BACK);
-  gun.add(new THREE.Mesh(surface(L), glove));
-  sleeve(gun, [-0.068, -0.11, -0.056], [-0.31, -0.3, 0.28], fabric, cuff);
 }
 
 // Entspannte Hände ohne Waffe: lockere Finger, Handgelenk am Ursprung, Finger zeigen nach -z
