@@ -117,7 +117,7 @@ export function createPlaces(scene, G) {
     if (['station', 'anlage', 'ruine', 'wrack'].includes(place.poi.type) && !G.save.blueprints.includes(place.poi.id)) {
       G.save.blueprints.push(place.poi.id); got.push('Bauplandaten');
     }
-    const part = place.poi.id === 's1' ? place.poi.part : null; // Antennenteile der Bosse liegen in der Wächterstätte
+    const part = null; // Antennenteile gibt es nur bei Bossen und im Höhlenlabyrinth
     if (part && !G.save.parts.includes(part)) { G.save.parts.push(part); G.banner(G.ITEMS[part], `Antennenteil ${G.save.parts.length}/3`); }
     G.toast(got.join(' · ') || 'Rucksack voll'); G.persist();
   }

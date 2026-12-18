@@ -8,7 +8,8 @@ import { clamp, lerp, smooth } from './noise.js';
 import { initAudio, updateAudio, sfx, setVolume } from './audio.js';
 import * as cloud from './cloud.js';
 import { createStation } from './station.js';
-import { createBosses } from './bosses.js';
+import { createBosses, partModel } from './bosses.js';
+import { createCave, STATION } from './cave.js';
 import { Ecosystem, warm } from './creatures.js';
 import { PlayerBody } from './body.js';
 import { createPanel } from './panel.js';
@@ -75,6 +76,7 @@ function hurt(dmg, fx, fz) {
   if (save.hp <= 0) die();
 }
 function die() {
+  if (G.cave.active) G.cave.exit();
   save.stats.deaths++; G.onDeath?.();
   for (const k in save.inv) save.inv[k] = Math.floor(save.inv[k] * 0.6);
   const s = G.respawn?.() || { x: 0, z: 6, label: 'an der Kapsel' };
@@ -142,6 +144,7 @@ G.shake = (v) => (shakeT = Math.max(shakeT, v));
 G.activities = createActivities(scene, G);
 G.quests = createQuests(G, { x: 0, z: -8 });
 G.bosses = createBosses(G);
+G.cave = createCave(G);
 const holster = () => { if (!running) return; weapon.holstered = !weapon.holstered; chargeT = 0; toast(weapon.holstered ? 'Waffe weggepackt · schneller unterwegs' : 'Waffe gezogen'); };
 G.onContact = () => G.records.contact();
 G.interactions.push(() => (save.log && Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5) || G.base.near('werkbank', p.pos.x, p.pos.z, 3.5) ? { label: 'Werkbank benutzen', run: () => G.upgrades.open() } : null);
@@ -152,6 +155,7 @@ function apply(s) {
 }
 function persist() {
   Object.assign(save, { x: p.pos.x, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, energy: weapon.energy, savedAt: Date.now() });
+  if (G.cave?.active) { save.x = STATION.x; save.z = STATION.z + 20; save.yaw = 0; save.pitch = 0; } // Spielstand liegt an der Oberfläche
   try { localStorage.setItem(SLOTKEY(slot), JSON.stringify(save)); localStorage.setItem('planet-red-slot', slot); } catch {}
   if (cloud.account() && Date.now() - lastPush > 45000) pushCloud();
 }
@@ -185,10 +189,66 @@ setQuality(quality);
 const keys = new Set(), look = { x: 0, y: 0 }, stick = { x: 0, y: 0 };
 let running = false, fireHeld = false, focusHeld = false, fireQueued = false, jumpQueued = false;
 function turn(dx, dy, s) {
-  if (intro) return;
+  if (intro || cut) return;
   s *= S.sens; p.yaw -= dx * s; p.pitch = clamp(p.pitch - dy * s * (S.inv ? -1 : 1), -0.8, 1.5);
   look.x += dx; look.y += dy;
 }
+// ---------- Einsturz an der Forschungsstation ----------
+let cut = null, bait = null;
+const CUT_LINES = [[6.9, '… Dunkel.'], [8.6, 'Staub in der Luft. Ich brauche Licht. Etwas, das brennt.']];
+const crackM = new THREE.MeshBasicMaterial({ color: 0x0a0604 });
+function baitCheck() {
+  if (cut || intro || G.cave.active || save.parts.includes('phasenplatte')) { if (bait && !cut && (G.cave.active || save.parts.includes('phasenplatte'))) { scene.remove(bait); bait = null; } return; }
+  const [bx, bz] = STATION.bait, d = Math.hypot(p.pos.x - bx, p.pos.z - bz);
+  if (d < 160 && !bait) { bait = partModel('phasenplatte'); bait.position.set(bx, height(bx, bz) + 0.8, bz); bait.scale.setScalar(1.6); scene.add(bait); }
+  if (d > 240 && bait) { scene.remove(bait); bait = null; }
+  if (bait) { bait.rotation.y += 0.01; bait.position.y = height(bx, bz) + 0.8 + Math.sin(performance.now() / 600) * 0.06; }
+  if (d < 11 && bait && running && p.ground) startCut();
+}
+function startCut() {
+  const [bx, bz] = STATION.bait;
+  cut = { t: 0, bx, bz, by: height(bx, bz), pit: 0, roll: 0, yawOff: 0, entered: false, line: -1, disc: new THREE.Mesh(new THREE.CircleGeometry(1, 32), crackM) };
+  cut.disc.rotation.x = -Math.PI / 2; cut.disc.position.set(bx, cut.by + 0.05, bz); cut.disc.scale.setScalar(0.01); scene.add(cut.disc);
+  weapon.scene.visible = false; pbody.g.visible = false; $('hud').hidden = true; $('lids').classList.add('on');
+  $('lids').children[0].style.height = $('lids').children[1].style.height = '0%'; cut.pit = p.pitch;
+}
+function endCut() {
+  cut = null; $('lids').classList.remove('on'); $('sub').style.opacity = 0; $('c').style.filter = '';
+  $('hud').hidden = false; weapon.scene.visible = true; pbody.g.visible = true; persist();
+}
+const angD = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+function cutFrame(dt) {
+  const t = (cut.t += dt), lids = $('lids').children, set = (o) => (lids[0].style.height = lids[1].style.height = 50 * (1 - o) + '%');
+  let eye = 1.7;
+  if (!cut.entered) {
+    const dx = cut.bx - p.pos.x, dz = cut.bz - p.pos.z, ty = Math.atan2(-dx, -dz);
+    if (t < 3.8) { p.yaw += angD(p.yaw, ty) * Math.min(1, dt * 3); cut.pit = lerp(cut.pit, -0.5, Math.min(1, dt * 3)); }
+    G.shake(Math.min(1.1, 0.15 + t * 0.3));
+    if (t > 0.8 && t < 4.4 && Math.random() < dt * 14) { const a = Math.random() * 6.28, d = 1.5 + Math.random() * 6; G.dust(cut.bx + Math.cos(a) * d, cut.by + 0.2, cut.bz + Math.sin(a) * d, 3, 1.3); }
+    if (t > 1.6 && Math.floor(t * 3) !== Math.floor((t - dt) * 3)) effects.ground({ x: cut.bx + (Math.random() - 0.5) * 6, z: cut.bz + (Math.random() - 0.5) * 6 }, 0.5);
+    cut.disc.scale.setScalar(Math.max(0.01, Math.min(12, (t - 1.6) * 3.4)));
+    if (t > 3.2 && bait) { bait.position.y -= dt * 4.5; bait.rotation.z += dt * 3; }
+    if (t > 3.8) { const k = smooth(3.8, 5.1, t); eye = lerp(1.7, -2.6, k); cut.pit = lerp(cut.pit, 1.1, Math.min(1, dt * 3)); cut.roll = k * 0.55; cut.yawOff = Math.sin(t * 9) * 0.03; }
+    if (t > 4.7) set(1 - smooth(4.7, 5.4, t));
+    if (t > 5.5) {
+      cut.entered = true; scene.remove(cut.disc); if (bait) { scene.remove(bait); bait = null; }
+      G.cave.enter(); G.persist?.(); cut.pit = 1.15; cut.roll = 0; cut.yawOff = 0; cut.t = 0;
+      $('c').style.filter = 'blur(10px)';
+    }
+    return eye;
+  }
+  // Aufwachen in der Höhle
+  const k = smooth(2.2, 5.2, t);
+  eye = lerp(0.3, 1.7, k); cut.pit = lerp(1.15, 0.12, k); cut.yawOff = Math.sin(t * 0.5) * 0.1 * (1 - k); cut.roll = Math.sin(t * 0.7) * 0.08 * (1 - k);
+  set(smooth(0.6, 2.6, t)); $('c').style.filter = `blur(${(10 * (1 - smooth(1, 4.5, t))).toFixed(1)}px)`;
+  G.shake(Math.max(0, 0.5 - t * 0.2));
+  const li = CUT_LINES.reduce((r, l, i) => (t + 6.9 - 0 >= l[0] && t >= l[0] - 6.9 ? i : r), -1);
+  if (li !== cut.line) { cut.line = li; $('sub').textContent = li >= 0 ? CUT_LINES[li][1] : ''; $('sub').style.opacity = li >= 0 ? 1 : 0; }
+  if (t > 8.4) $('sub').style.opacity = 0;
+  if (t > 9) endCut();
+  return eye;
+}
+
 const station = createStation();
 $('skip').onclick = () => endIntro();
 let started = false, intro = null;
@@ -430,7 +490,7 @@ function updateAction(dt) {
 // ---------- Spieler ----------
 function movePlayer(dt) {
   let f = -stick.y, s = stick.x;
-  if (intro) { f = s = 0; }
+  if (intro || cut) { f = s = 0; jumpQueued = false; }
   if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) s += 1;
@@ -448,6 +508,7 @@ function movePlayer(dt) {
   if (p.ground && climb(nx, nz) > 1.15) {
     if (climb(nx, p.pos.z) <= 1.15) nz = p.pos.z; else if (climb(p.pos.x, nz) <= 1.15) nx = p.pos.x; else { nx = p.pos.x; nz = p.pos.z; }
   }
+  if (G.cave.active) { const o = { x: nx, z: nz }; G.cave.push(o, 0.4); nx = o.x; nz = o.z; }
   for (const c of world.near(nx, nz)) {
     if (p.pos.y > c.top - 0.4) continue;
     const dx = nx - c.x, dz = nz - c.z, d = Math.hypot(dx, dz), m = c.r + 0.4;
@@ -561,14 +622,14 @@ function frame(now) {
       chargeT = 0;
     }
     weapon.charge = chargeT;
-    if (intro) { fireQueued = false; fireHeld = false; focusHeld = false; chargeT = 0; }
+    if (intro || cut) { fireQueued = false; fireHeld = false; focusHeld = false; chargeT = 0; }
     if (weapon.holstered && fireQueued) weapon.holstered = false;
     else if (!focusHeld && (fireQueued || fireHeld)) weapon.fire(camera, 0);
     fireQueued = false;
     const run = move > 7;
     eco.update(dt, p.pos, sky.sunDir.y < -0.03, fireQueued || weapon.cool > 0.1 ? 90 : run ? 34 : 0, G.storm);
     survive(dt, sunVal, move);
-    G.places.update(dt); G.bosses.update(dt);
+    G.places.update(dt); G.bosses.update(dt); baitCheck();
     G.activities.update(dt);
     G.quests.update(dt);
     const cave = !!G.safeCave();
@@ -600,10 +661,11 @@ function frame(now) {
     if (t > IN_END - 1.2) $('sub').style.opacity = 0;
     if (t > IN_END) endIntro();
   }
+  if (cut) eyeH = cutFrame(dt);
   camera.position.set(p.pos.x, p.pos.y + eyeH + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 * (S.bob ? 1 : 0) : 0), p.pos.z);
   shakeT = Math.max(0, shakeT - dt);
   p.pitch = Math.max(p.pitch, -0.8);
-  if (intro) { const t = intro.t, up = smooth(8.4, 12.6, t); camera.rotation.set(lerp(1.05 + Math.sin(t * 0.5) * 0.05, intro.pitch0, up), p.yaw + Math.sin(t * 0.4) * 0.12 * (1 - up), Math.sin(t * 0.7) * 0.1 * (1 - up)); } else camera.rotation.set(p.pitch + weapon.kick * 0.012 + (Math.random() - 0.5) * shakeT * 0.08, p.yaw + (Math.random() - 0.5) * shakeT * 0.08, 0);
+  if (intro) { const t = intro.t, up = smooth(8.4, 12.6, t); camera.rotation.set(lerp(1.05 + Math.sin(t * 0.5) * 0.05, intro.pitch0, up), p.yaw + Math.sin(t * 0.4) * 0.12 * (1 - up), Math.sin(t * 0.7) * 0.1 * (1 - up)); } else if (cut) { camera.rotation.set(cut.pit, p.yaw + cut.yawOff, cut.roll); } else camera.rotation.set(p.pitch + weapon.kick * 0.012 + (Math.random() - 0.5) * shakeT * 0.08, p.yaw + (Math.random() - 0.5) * shakeT * 0.08, 0);
   if (window.__cam) { camera.position.copy(window.__cam.p); camera.lookAt(window.__cam.t); }
   const fov = S.fov - chargeT * 10 + (move > 7.5 ? 6 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 8)); camera.updateProjectionMatrix(); }
@@ -611,6 +673,7 @@ function frame(now) {
   pbody.update(dt, p, move, camera);
   world.update(p.pos.x, p.pos.z, world.chunks.size < 40 ? 24 : 6);
   sky.update(save.time, camera.position, elapsed, running ? dt : 0, (12 / world.radius) * G.weather.fog);
+  G.cave.update(dt, camera); G.cave.apply(sky);
   sky.sun.intensity *= G.weather.kind === 'sturm' ? 1 - G.weather.power * 0.75 : 1;
   if ((sunTimer -= dt) < 0) { sunTimer = 0.2; sunVal = G.places.indoors() ? 0 : sunExposure() * (G.weather?.sun ?? 1); }
   if (G.places.indoors()) { sky.hemi.intensity *= 0.3; sky.sun.intensity *= 0.3; }

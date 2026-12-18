@@ -101,7 +101,10 @@ function raw(x, z) {
 
 // Orte ebnen ihren Bauplatz ein; unterirdische Anlagen heben eine Grube samt Rampe aus
 const padH = new Map();
+// Das Höhlenlabyrinth liegt weit außerhalb der Karte auf einem flachen Feld
+export const CAVE = { x0: 9000, z0: 9180, x1: 9090, z1: 9270, y: 30 };
 export function height(x, z) {
+  if (x > CAVE.x0 && x < CAVE.x1 && z > CAVE.z0 && z < CAVE.z1) return CAVE.y;
   let h = raw(x, z);
   for (const q of poisNear(x, z, 48)) {
     const dx = x - q.x, dz = z - q.z, bunker = q.type === 'anlage', R = TYPES[q.type].pad;

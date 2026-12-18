@@ -97,7 +97,7 @@ export class Ecosystem {
   }
   update(dt, pp, night, playerNoise, storm) {
     const G = this.G;
-    if ((this.spawnT -= dt) < 0) { this.spawnT = 4; this.spawn(pp.x, pp.z, night); }
+    if ((this.spawnT -= dt) < 0) { this.spawnT = 4; if (!G.cave?.active) this.spawn(pp.x, pp.z, night); }
     const safe = G.safeCave?.();
     if (playerNoise && !safe) this.noise(pp.x, pp.z, playerNoise);
     for (let i = this.list.length - 1; i >= 0; i--) {
@@ -110,7 +110,7 @@ export class Ecosystem {
       let tx = null, tz = null, speed = 0;
       if (safe && c.target === 'player') { c.target = null; c.alert = 0; }
       if (!c.dead) {
-        const sight = safe ? 0 : S.sight * (night && S.when !== 'night' ? 0.6 : 1) * (storm ? 0.5 : 1) * (night && S.stalk ? 1.3 : 1);
+        const sight = safe || (G.cave?.active && !G.cave.los(c.x, c.z, pp.x, pp.z)) ? 0 : S.sight * (night && S.when !== 'night' ? 0.6 : 1) * (storm ? 0.5 : 1) * (night && S.stalk ? 1.3 : 1);
         if (S.temper === 'prey') {
           const threat = this.list.find((o) => o !== c && !o.dead && o.S.temper === 'hunter' && Math.hypot(o.x - c.x, o.z - c.z) < 25);
           if (dist < 14 || c.state === 'flee' || threat) {
@@ -156,6 +156,7 @@ export class Ecosystem {
           c.yaw += clamp(diff, -dt * 4, dt * 4);
           const nx = c.x + Math.sin(c.yaw) * speed * dt, nz = c.z + Math.cos(c.yaw) * speed * dt;
           if (c.worm || height(nx, nz) - c.y < speed * dt * 1.5 + 0.05) { c.x = nx; c.z = nz; } else c.yaw += dt * 3;
+          if (G.cave?.active) G.cave.push(c, 0.45 + c.scale * 0.3);
           c.walk = (c.walk + (speed * dt) / (c.scale * 1.9)) % 1;
         } else if (tx !== null) {
           let diff = Math.atan2(tx - c.x, tz - c.z) - c.yaw; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); c.yaw += clamp(diff, -dt * 5, dt * 5);

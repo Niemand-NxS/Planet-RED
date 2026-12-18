@@ -1,6 +1,6 @@
 // Chunk-Streaming mit LOD, Gelände-Shader und Objekte je Region
 import * as THREE from 'three';
-import { height, color, weights } from './regions.js';
+import { height, color, weights, CAVE } from './regions.js';
 import { hash, noise, fbm } from './noise.js';
 import { poisNear } from './poi.js';
 
@@ -181,6 +181,7 @@ export class World {
       const r = (s) => hash(cx * 97 + i, cz * 89 - i, 100 + s);
       const x = (cx + r(1)) * CHUNK, z = (cz + r(2)) * CHUNK;
       if (Math.hypot(x, z) < 40 || poisNear(x, z, 30).length) continue;
+      if (x > CAVE.x0 - 40 && x < CAVE.x1 + 40 && z > CAVE.z0 - 40 && z < CAVE.z1 + 40) continue;
       const w = weights(x, z);
       let reg = 0, acc = 0; const pick = r(3);
       for (let k = 0; k < w.length; k++) { acc += w[k]; if (pick <= acc) { reg = k; break; } }

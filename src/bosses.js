@@ -1,17 +1,19 @@
 // Wächter der drei Antennenteile: Podest mit Teil, Boss-Fähigkeiten, Brutnest mit schlüpfenden Eiern
 import * as THREE from 'three';
 import { height } from './regions.js';
+import { CHAMBER } from './cave.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const SITES = [
   { part: 'antennenkern', boss: 'koloss', x: -2350, z: 180, label: 'Antennenkern' },
   { part: 'verstaerker', boss: 'brood', x: 2330, z: 2260, label: 'Verstärker' },
+  { part: 'phasenplatte', boss: null, x: CHAMBER.x, z: CHAMBER.z, label: 'Phasenplatte' },
 ];
 const M = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.3, ...extra });
 const metal = M(0x8d8880, { metalness: 0.7, roughness: 0.4 }), stoneM = M(0x4a4248, { roughness: 0.8, metalness: 0.1 });
 const glow = M(0xd9a05a, { emissive: 0xd9822e, emissiveIntensity: 1.3, roughness: 0.3 });
 
-function partModel(part) {
+export function partModel(part) {
   const g = new THREE.Group();
   if (part === 'antennenkern') {
     g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 1), glow));
@@ -193,7 +195,7 @@ export function createBosses(G) {
     for (const [part, pd] of pedestals) {
       if (Math.hypot(pd.g.position.x - p.x, pd.g.position.z - p.z) > 2.8) continue;
       const st = pd.site;
-      if (!S().bosses.includes(st.boss)) return { label: 'Versiegelt – besiege zuerst den Wächter', run: () => G.toast('Das Teil ist unter dem Griff des Wächters. Besiege ihn.') };
+      if (st.boss && !S().bosses.includes(st.boss)) return { label: 'Versiegelt – besiege zuerst den Wächter', run: () => G.toast('Das Teil ist unter dem Griff des Wächters. Besiege ihn.') };
       return { label: `${st.label} bergen`, hold: 1.2, run: () => {
         if (!S().parts.includes(part)) S().parts.push(part);
         G.banner(G.ITEMS[part], `Antennenteil ${S().parts.length}/3`); G.sfx.read(); G.persist();
