@@ -45,8 +45,9 @@ world.near = (x, z) => baseNear(x, z).concat(site.colliders, G.base?.colliders()
 // ---------- Speichern ----------
 const SLOTKEY = (n) => 'planet-red-save-' + n;   // Slot 1 = alter Spielstand
 let slot = (() => { try { return Math.min(cloud.SLOTS, Math.max(1, +localStorage.getItem('planet-red-slot') || 1)); } catch { return 1; } })();
-const SDEF = { fov: 74, sens: 1, inv: false, vol: 0.7, bob: true, fps: false };
+const SDEF = { fov: 74, sens: 1, inv: false, vol: 0.7, bobAmt: 1, fps: false, expo: 1, shake: 1, cross: true, dmg: 1, need: 1, res: 1 };
 const S = (() => { try { return { ...SDEF, ...JSON.parse(localStorage.getItem('planet-red-settings')) }; } catch { return { ...SDEF }; } })();
+if (S.bob === false) S.bobAmt = 0; delete S.bob;
 const saveSettings = () => { try { localStorage.setItem('planet-red-settings', JSON.stringify(S)); } catch {} };
 const fresh = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0.33, day: 1, energy: 500, dist: 0, seen: [0], log: false,
   store: {}, contact: null, play: 0, artifacts: [], jobs: [], track: null, slept: false, looted: [], visited: [], logs: [], blueprints: [], parts: [], mined: {}, hp: 100, hunger: 90, thirst: 85, temp: 37, thermo: 0, structures: [], inv: { ration: 2, wasser: 2 }, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0, crates: 0 } });
@@ -70,12 +71,22 @@ weapon.onHit = (pos, s) => { if (s.seen.has('hit') && !s.lance) return 0; for (c
 let toastT = 0, hurtT = 0;
 function toast(text) { $('toast').textContent = text; $('toast').style.opacity = 1; toastT = 3; }
 function hurt(dmg, fx, fz) {
-  if (!running || G.safeCave?.()) return;
-  save.hp -= dmg * (1 - (save.up.suit || 0) * 0.18); hurtT = 0.7; sfx.hurt();
+  if (!running || dead || G.safeCave?.()) return;
+  save.hp -= dmg * S.dmg * (1 - (save.up.suit || 0) * 0.18); hurtT = 0.7; sfx.hurt();
   if (fx !== undefined) { const d = Math.hypot(p.pos.x - fx, p.pos.z - fz) || 1; p.vx += ((p.pos.x - fx) / d) * 6; p.vz += ((p.pos.z - fz) / d) * 6; }
   if (save.hp <= 0) die();
 }
+let dead = null;
 function die() {
+  if (dead) return;
+  const s = save, cause = s.thirst <= 0 ? 'Verdurstet' : s.hunger <= 0 ? 'Verhungert' : s.temp < 34.5 ? 'Erfroren' : s.temp > 40 ? 'Hitzschlag' : 'Von Kreaturen überwältigt';
+  dead = { t: 0, pit: p.pitch, roll: 0, rdy: false, side: Math.random() < 0.5 ? -1 : 1 };
+  weapon.scene.visible = false; s.hp = 0; fireHeld = focusHeld = false; chargeT = 0; holding = null; sfx.hurt();
+  $('dWhy').textContent = cause;
+  $('dSt').innerHTML = [['Tag', s.day], ['Strecke', (s.dist / 1000).toFixed(1) + ' km'], ['Kreaturen besiegt', s.stats.kills], ['Wächter besiegt', s.bosses.length + ' / 3'], ['Antennenteile', s.parts.length + ' / 3'], ['Tode bisher', s.stats.deaths + 1], ['Verlust', '40 % des Rucksacks']].map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('');
+}
+function respawn() {
+  dead = null; weapon.scene.visible = true; $('death').classList.remove('on', 'rdy'); $('c').style.filter = ''; $('hud').style.opacity = '';
   if (G.cave.active) G.cave.exit();
   save.stats.deaths++; G.onDeath?.();
   for (const k in save.inv) save.inv[k] = Math.floor(save.inv[k] * 0.6);
@@ -83,6 +94,18 @@ function die() {
   p.pos.set(s.x, height(s.x, s.z), s.z); p.vx = p.vz = p.vy = 0; save.hp = 70; eco.clear(); G.comms.reset(); $('signal').textContent = ''; persist();
   showBanner('Zusammengebrochen', 'Du erwachst ' + s.label);
 }
+function deathFrame(dt) {
+  const t = (dead.t += dt);
+  dead.roll = lerp(0, 0.9 * dead.side, smooth(0, 1.1, t)); dead.pit = lerp(dead.pit, 0.35, Math.min(1, dt * 3));
+  $('c').style.filter = `grayscale(${smooth(0.3, 2.2, t).toFixed(2)}) brightness(${(1 - 0.35 * smooth(0.5, 3, t)).toFixed(2)})`;
+  $('hud').style.opacity = String(1 - smooth(0.2, 1.4, t));
+  if (t > 1.3) $('death').classList.add('on');
+  if (t > 3.2 && !dead.rdy) { dead.rdy = true; $('death').classList.add('rdy'); }
+  return lerp(1.7, 0.32, smooth(0, 1.1, t));
+}
+const wake = () => { if (dead?.rdy) respawn(); };
+addEventListener('keydown', (e) => { if (dead && ['Enter', 'Space'].includes(e.code)) { e.preventDefault(); wake(); } });
+addEventListener('pointerdown', wake);
 
 // Extraktion: Kadaver verwerten
 G.interactions.push(() => {
@@ -169,7 +192,7 @@ apply(save); G.base.load(); G.upgrades.apply(); weapon.energy = save.energy;
 function setQuality(q) {
   quality = q;
   const c = { niedrig: [1, 7, 0], mittel: [1.25, 9, 1024], hoch: [1.75, 12, 2048] }[q];
-  renderer.setPixelRatio(Math.min(devicePixelRatio, c[0]));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, c[0]) * S.res);
   world.radius = c[1];
   sky.sun.castShadow = c[2] > 0;
   if (c[2]) { sky.sun.shadow.mapSize.set(c[2], c[2]); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; }
@@ -184,12 +207,14 @@ function resize() {
 }
 addEventListener('resize', resize);
 setQuality(quality);
+const applySet = () => { renderer.toneMappingExposure = S.expo; $('cross').style.display = S.cross ? '' : 'none'; setVolume(S.vol); $('fpsb').hidden = !S.fps; };
+G.set = S;
 
 // ---------- Eingabe ----------
 const keys = new Set(), look = { x: 0, y: 0 }, stick = { x: 0, y: 0 };
 let running = false, fireHeld = false, focusHeld = false, fireQueued = false, jumpQueued = false;
 function turn(dx, dy, s) {
-  if (intro || cut) return;
+  if (intro || cut || dead) return;
   s *= S.sens; p.yaw -= dx * s; p.pitch = clamp(p.pitch - dy * s * (S.inv ? -1 : 1), -0.8, 1.5);
   look.x += dx; look.y += dy;
 }
@@ -365,28 +390,38 @@ function slotPanel() {
 $('bSlots').onclick = slotPanel;
 const cyc = (arr, v) => arr[(arr.findIndex((x) => x === v) + 1) % arr.length];
 function settingsPanel() {
+  const sl = (key, min, max, step, fmt, after) => ({ min, max, step, value: S[key], fmt, set: (v) => { S[key] = v; after?.(); saveSettings(); } });
+  const pct = (v) => Math.round(v * 100) + ' %', xf = (v) => v.toFixed(2).replace(/0$/, '') + '×';
   G.panel.show(() => ({ title: 'Einstellungen', note: 'Wird automatisch gespeichert', sections: [
     { head: 'Grafik & Anzeige', rows: [
       { name: 'Grafikqualität', info: 'Auflösung, Sichtweite und Schatten. Niedrig hilft auf schwachen Geräten.', action: { niedrig: 'Niedrig', mittel: 'Mittel', hoch: 'Hoch' }[quality], run: () => setQuality(cyc(['niedrig', 'mittel', 'hoch'], quality)) },
-      { name: 'Sichtfeld', info: 'Größerer Wert zeigt mehr von der Umgebung.', action: S.fov + '°', run: () => { S.fov = cyc([60, 66, 74, 82, 90, 100], S.fov); saveSettings(); } },
-      { name: 'Kopfwippen beim Laufen', info: 'Aus, wenn dir beim Laufen schwindelig wird.', action: S.bob ? 'An' : 'Aus', run: () => { S.bob = !S.bob; saveSettings(); } },
-      { name: 'FPS-Anzeige', info: 'Zeigt die Bildrate oben links.', action: S.fps ? 'An' : 'Aus', run: () => { S.fps = !S.fps; $('fpsb').hidden = !S.fps; saveSettings(); } },
+      { name: 'Render-Auflösung', info: 'Unter 100 % läuft das Spiel flüssiger, wirkt aber weicher.', slider: sl('res', 0.5, 1, 0.05, pct, () => setQuality(quality)) },
+      { name: 'Sichtfeld', info: 'Größerer Wert zeigt mehr von der Umgebung.', slider: sl('fov', 55, 110, 1, (v) => v + '°') },
+      { name: 'Helligkeit', info: 'Gesamthelligkeit der Welt.', slider: sl('expo', 0.6, 1.6, 0.05, pct, applySet) },
+      { name: 'Fadenkreuz', info: 'Der Punkt in der Bildmitte.', action: S.cross ? 'An' : 'Aus', run: () => { S.cross = !S.cross; applySet(); saveSettings(); } },
+      { name: 'FPS-Anzeige', info: 'Zeigt die Bildrate oben links.', action: S.fps ? 'An' : 'Aus', run: () => { S.fps = !S.fps; applySet(); saveSettings(); } },
     ] },
-    { head: 'Steuerung', rows: [
-      { name: 'Empfindlichkeit', info: 'Maus und Touch beim Umschauen.', action: S.sens.toFixed(2).replace(/0$/, '') + '×', run: () => { S.sens = cyc([0.5, 0.75, 1, 1.25, 1.5, 2], S.sens); saveSettings(); } },
+    { head: 'Steuerung & Gefühl', rows: [
+      { name: 'Empfindlichkeit', info: 'Maus und Touch beim Umschauen.', slider: sl('sens', 0.2, 3, 0.05, xf) },
       { name: 'Y-Achse umkehren', info: 'Maus nach oben = nach unten schauen.', action: S.inv ? 'An' : 'Aus', run: () => { S.inv = !S.inv; saveSettings(); } },
+      { name: 'Kopfwippen', info: 'Stärke beim Laufen. 0 %, wenn dir schwindelig wird.', slider: sl('bobAmt', 0, 1.5, 0.1, pct) },
+      { name: 'Bildschirmwackeln', info: 'Stärke bei Explosionen, Treffern und Bossen.', slider: sl('shake', 0, 1.5, 0.1, pct) },
     ] },
     { head: 'Ton', rows: [
-      { name: 'Lautstärke', info: 'Gesamtlautstärke von Wind, Waffe und Kreaturen.', action: Math.round(S.vol * 100) + ' %', run: () => { S.vol = cyc([0, 0.25, 0.5, 0.7, 0.85, 1], S.vol); setVolume(S.vol); saveSettings(); } },
+      { name: 'Lautstärke', info: 'Gesamtlautstärke von Wind, Waffe und Kreaturen.', slider: sl('vol', 0, 1, 0.05, pct, () => setVolume(S.vol)) },
+    ] },
+    { head: 'Schwierigkeit', rows: [
+      { name: 'Schaden durch Gegner', info: 'Wie hart dich Kreaturen und Wächter treffen.', slider: sl('dmg', 0.25, 2.5, 0.05, xf) },
+      { name: 'Hunger & Durst', info: 'Wie schnell Nahrung und Wasser sinken.', slider: sl('need', 0.25, 2.5, 0.05, xf) },
     ] },
     { head: 'Zurücksetzen', rows: [
-      { name: 'Standardwerte', info: 'Setzt nur diese Einstellungen zurück, nicht den Spielstand.', action: 'Zurücksetzen', run: () => { Object.assign(S, SDEF); setVolume(S.vol); $('fpsb').hidden = true; saveSettings(); } },
+      { name: 'Standardwerte', info: 'Setzt nur diese Einstellungen zurück, nicht den Spielstand.', action: 'Zurücksetzen', run: () => { Object.assign(S, SDEF); setQuality(quality); applySet(); saveSettings(); } },
     ] },
   ] }));
 }
 $('bSet').onclick = settingsPanel;
 $('bStats').onclick = () => G.panel.show(() => ({ title: 'Statistik', sections: G.records.sections() }));
-setVolume(S.vol); $('fpsb').hidden = !S.fps;
+applySet();
 // Cloud-Stand beim Start abgleichen: ist er neuer als der lokale, wird er geladen (nur im Menü, nie mitten im Spiel)
 if (cloud.account()) cloud.list().then((l) => { cloudInfo = l; const c = l[slot]; if (c && !running && c.t > (save.savedAt || 0) + 1000) openSlot(slot); else { menuInfo(); } }).catch(() => {});
 document.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => setQuality(b.dataset.q)));
@@ -490,7 +525,7 @@ function updateAction(dt) {
 // ---------- Spieler ----------
 function movePlayer(dt) {
   let f = -stick.y, s = stick.x;
-  if (intro || cut) { f = s = 0; jumpQueued = false; }
+  if (intro || cut || dead) { f = s = 0; jumpQueued = false; }
   if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) s += 1;
@@ -621,8 +656,8 @@ function frame(now) {
       if (chargeT > 0.25 && !focusHeld) weapon.fire(camera, Math.min(chargeT, (weapon.energy - 3) / 20));
       chargeT = 0;
     }
-    weapon.charge = chargeT;
-    if (intro || cut) { fireQueued = false; fireHeld = false; focusHeld = false; chargeT = 0; }
+    weapon.charge = chargeT; weapon.aiming = fireHeld || fireQueued || focusHeld;
+    if (intro || cut || dead) { fireQueued = false; fireHeld = false; focusHeld = false; chargeT = 0; }
     if (weapon.holstered && fireQueued) weapon.holstered = false;
     else if (!focusHeld && (fireQueued || fireHeld)) weapon.fire(camera, 0);
     fireQueued = false;
@@ -643,7 +678,7 @@ function frame(now) {
     G.storm = G.weather.kind === 'sturm' && G.weather.power > 0.4;
     G.update?.(dt, sunVal);
     updateAction(dt);
-    if (save.hp < 100 && (G.canHeal?.() ?? true)) save.hp = Math.min(100, save.hp + dt * 0.5);
+    if (!dead && save.hp < 100 && (G.canHeal?.() ?? true)) save.hp = Math.min(100, save.hp + dt * 0.5);
     if ((saveT += dt) > 8) { saveT = 0; persist(); }
   }
   if ((toastT -= dt) < 0) $('toast').style.opacity = 0;
@@ -662,10 +697,11 @@ function frame(now) {
     if (t > IN_END) endIntro();
   }
   if (cut) eyeH = cutFrame(dt);
-  camera.position.set(p.pos.x, p.pos.y + eyeH + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 * (S.bob ? 1 : 0) : 0), p.pos.z);
+  if (dead) eyeH = deathFrame(dt);
+  camera.position.set(p.pos.x, p.pos.y + eyeH + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 * S.bobAmt : 0), p.pos.z);
   shakeT = Math.max(0, shakeT - dt);
   p.pitch = Math.max(p.pitch, -0.8);
-  if (intro) { const t = intro.t, up = smooth(8.4, 12.6, t); camera.rotation.set(lerp(1.05 + Math.sin(t * 0.5) * 0.05, intro.pitch0, up), p.yaw + Math.sin(t * 0.4) * 0.12 * (1 - up), Math.sin(t * 0.7) * 0.1 * (1 - up)); } else if (cut) { camera.rotation.set(cut.pit, p.yaw + cut.yawOff, cut.roll); } else camera.rotation.set(p.pitch + weapon.kick * 0.012 + (Math.random() - 0.5) * shakeT * 0.08, p.yaw + (Math.random() - 0.5) * shakeT * 0.08, 0);
+  if (intro) { const t = intro.t, up = smooth(8.4, 12.6, t); camera.rotation.set(lerp(1.05 + Math.sin(t * 0.5) * 0.05, intro.pitch0, up), p.yaw + Math.sin(t * 0.4) * 0.12 * (1 - up), Math.sin(t * 0.7) * 0.1 * (1 - up)); } else if (cut) { camera.rotation.set(cut.pit, p.yaw + cut.yawOff, cut.roll); } else if (dead) { camera.rotation.set(dead.pit, p.yaw, dead.roll); } else camera.rotation.set(p.pitch + weapon.kick * 0.012 + (Math.random() - 0.5) * shakeT * 0.08 * S.shake, p.yaw + (Math.random() - 0.5) * shakeT * 0.08 * S.shake, 0);
   if (window.__cam) { camera.position.copy(window.__cam.p); camera.lookAt(window.__cam.t); }
   const fov = S.fov - chargeT * 10 + (move > 7.5 ? 6 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 8)); camera.updateProjectionMatrix(); }

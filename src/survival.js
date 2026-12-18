@@ -88,8 +88,8 @@ export function createSurvival(G) {
     s.temp += (37 + off * insul - s.temp) * (1 - Math.exp(-dt / 45));
     s.thermo = Math.max(0, s.thermo - dt);
     const day = DAY_SECONDS / 960;
-    s.hunger = Math.max(0, s.hunger - dt * (moving > 7 ? 0.09 : 0.055) / day);
-    s.thirst = Math.max(0, s.thirst - dt * (0.085 + (s.temp > 38 ? 0.08 : 0) + (moving > 7 ? 0.04 : 0)) / day);
+    s.hunger = Math.max(0, s.hunger - dt * (moving > 7 ? 0.09 : 0.055) * (G.set?.need ?? 1) / day);
+    s.thirst = Math.max(0, s.thirst - dt * (0.085 + (s.temp > 38 ? 0.08 : 0) + (moving > 7 ? 0.04 : 0)) * (G.set?.need ?? 1) / day);
     let dmg = 0;
     if (s.hunger <= 0) dmg += 0.5;
     if (s.thirst <= 0) dmg += 0.9;

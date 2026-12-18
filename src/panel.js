@@ -12,6 +12,13 @@ export function createPanel(onOpen, onClose) {
         const row = document.createElement('div'); row.className = 'item';
         const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = r.name;
         const i = document.createElement('small'); i.textContent = r.info || ''; t.append(b, i); row.appendChild(t);
+        if (r.slider) {
+          const sl = r.slider, v = document.createElement('span'), inp = document.createElement('input');
+          inp.type = 'range'; inp.min = sl.min; inp.max = sl.max; inp.step = sl.step; inp.value = sl.value; inp.className = 'sld';
+          v.className = 'sv'; v.textContent = sl.fmt(sl.value);
+          inp.oninput = () => { v.textContent = sl.fmt(+inp.value); sl.set(+inp.value); };
+          row.append(inp, v);
+        }
         for (const a of r.actions || (r.action ? [{ label: r.action, run: r.run, disabled: r.disabled }] : [])) {
           const btn = document.createElement('button'); btn.textContent = a.label; btn.disabled = !!a.disabled;
           btn.onclick = () => { a.run(); if (render) draw(); }; row.appendChild(btn);

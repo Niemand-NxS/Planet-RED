@@ -59,6 +59,12 @@ button:hover{background:rgba(238,227,211,.1)}
 #bPause{right:12px;top:calc(10px + env(safe-area-inset-top));width:36px;height:36px}
 #stick{position:fixed;display:none;width:110px;height:110px;margin:-55px;border:1px solid rgba(238,227,211,.35);border-radius:50%;pointer-events:none}
 #stick i{position:absolute;left:33px;top:33px;width:42px;height:42px;border-radius:50%;background:rgba(238,227,211,.35)}
+
+.sld{width:170px;accent-color:#c98f63;height:4px}.sv{min-width:52px;text-align:right;font-size:12px;color:#d9c8b3;font-variant-numeric:tabular-nums}.item:has(.sld){flex-wrap:wrap}
+#death{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;opacity:0;pointer-events:none;transition:opacity 1.4s;background:radial-gradient(ellipse at center,rgba(40,8,4,.55),rgba(6,2,1,.96) 85%)}
+#death.on{opacity:1}#death h1{font-weight:300;font-size:clamp(20px,4.4vw,46px);letter-spacing:.2em;text-transform:uppercase;color:#d9b9a0;margin:0 0 2px .2em;max-width:96vw}
+#death .why{letter-spacing:.2em;text-transform:uppercase;font-size:13px;color:#a8472a}#death .st{display:grid;grid-template-columns:auto auto;gap:6px 26px;margin:22px 0 6px;font-size:13px;color:#cdbfae;text-align:left}#death .st b{font-weight:400;color:#8f8478;text-align:right}
+#death .go{margin-top:20px;letter-spacing:.24em;font-size:12px;text-transform:uppercase;color:#e6d0b8;border:1px solid rgba(201,143,99,.5);padding:11px 24px;opacity:0;transition:opacity .8s}#death.rdy .go{opacity:1;animation:pulse 2s infinite}@keyframes pulse{50%{opacity:.45}}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="fpsb" hidden></div>
@@ -75,6 +81,7 @@ button:hover{background:rgba(238,227,211,.1)}
 </div>
 <div id="stick"><i></i></div>
 <div id="fade"></div>
+<div id="death"><h1>Zusammengebrochen</h1><div class="why" id="dWhy"></div><div class="st" id="dSt"></div><div class="go">Enter · Tippen — wieder aufwachen</div></div>
 <div id="lids"><i></i><i></i></div><div id="sub"></div><div id="skip">Leertaste: überspringen</div>
 <div id="panel" hidden><header><h2 id="pTitle"></h2><span id="pNote"></span><button id="pClose">Schließen</button></header><div id="pBody"></div></div>
 <div id="log" hidden>

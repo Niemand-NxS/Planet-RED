@@ -128,7 +128,8 @@ export class Weapon {
     this.bob += dt * move * 1.55;
     const amp = clamp(move / 9) * 0.014;
     const v = this.venting > 0 ? Math.sin(clamp(1 - this.venting / 1.5) * Math.PI) : 0;
-    const run = smooth(6.5, 9, move);
+    this.ready = lerp(this.ready ?? 0, this.aiming || this.cool > -0.35 ? 1 : 0, 1 - Math.exp(-dt * 12));
+    const run = smooth(6.5, 9, move) * (1 - this.ready);
     const narrow = cam.aspect < 1;
     const shake = this.charge * 0.0025;
     this.stow = clamp(this.stow + (this.holstered ? dt : -dt) * 2.8);
