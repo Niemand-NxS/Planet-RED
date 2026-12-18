@@ -6,7 +6,7 @@ import { BUILDINGS } from './base.js';
 import { SPECIES } from './creatures.js';
 
 const $ = (id) => document.getElementById(id);
-const PARTS = [['antennenkern', 'w1', 'im Wrack im Schwarzen Ödland (Westen)'], ['phasenplatte', 's1', 'in der Station in der Kristallwüste (Norden)'], ['verstaerker', 'a1', 'in der Anlage im versteinerten Land (Südosten)']];
+const PARTS = [['antennenkern', 'k1', 'beim Aschenkoloss im Schwarzen Ödland (Westen)'], ['phasenplatte', 's1', 'in der Station in der Kristallwüste (Norden)'], ['verstaerker', 'n1', 'im Brutnest der Brutmutter im versteinerten Land (Südosten)']];
 const spot = (id) => FIXED.find((f) => f.id === id);
 const HUNTS = ['skitter', 'skitter', 'grazer', 'tank', 'night', 'worm'];
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -23,7 +23,7 @@ export function createQuests(G, pod) {
     { name: 'Beschaffe Nahrung und Wasser', hint: () => 'Erlege eine Kreatur, geh zum Kadaver und halte E.', done: () => s().stats.harvested > 0 },
     { name: 'Sichere dir einen Schlafplatz', hint: () => 'Schlaf in der Höhle westlich. Kreaturen kommen dort nicht hinein.', done: () => s().slept, at: () => spot('h0') },
     { name: 'Verbessere deine Ausrüstung', hint: () => 'Werkbank an der Kapsel. Material liegt in Kisten und Kadavern.', done: () => Object.keys(s().up).length > 0, at: () => pod },
-    ...PARTS.map(([part, poi, where]) => ({ name: `Antennenteil: ${{ antennenkern: 'Antennenkern', phasenplatte: 'Phasenplatte', verstaerker: 'Verstärker' }[part]}`, hint: () => `Liegt ${where}. Kiste öffnen.`, done: () => s().parts.includes(part), at: () => spot(poi) })),
+    ...PARTS.map(([part, poi, where]) => ({ name: `Antennenteil: ${{ antennenkern: 'Antennenkern', phasenplatte: 'Phasenplatte', verstaerker: 'Verstärker' }[part]}`, hint: () => poi === 's1' ? `Liegt ${where}. Kiste öffnen.` : `Liegt ${where}. Besiege den Wächter und birg das Teil.`, done: () => s().parts.includes(part), at: () => spot(poi) })),
     { name: 'Errichte einen Solargenerator', hint: () => `Rucksack (I) → Außenposten. ${have(BUILDINGS.generator.cost)}`, done: () => built('generator') || s().contact },
     { name: 'Errichte die Kommunikationsanlage', hint: () => `Nah am Generator. ${have(BUILDINGS.antenne.cost)}`, done: () => built('antenne') || s().contact },
     { name: 'Rufe deine Crew', hint: () => 'An der Antenne „Signal senden" halten und die Anlage verteidigen.', done: () => !!s().contact, at: () => s().structures.find((x) => x.t === 'antenne') },
@@ -75,7 +75,7 @@ export function createQuests(G, pod) {
         { name: 'Meteoriten', info: 'Einschläge bringen Kristalle und Schrott. Folge dem Stern auf dem Kompass, bevor sie erkalten.' },
         { name: 'Artefakte', info: 'Zehn fremde Steine. Jeder stärkt Akku, Rucksack oder Lauftempo dauerhaft.' },
         { name: 'Außenposten', info: 'Zuchtbeet für Nahrung, Geschütz, Schlafmodul, Lager. Sonnenminen legst du mit G.' },
-        { name: 'Bosse', info: 'Aschenkoloss im Westen, Dünenmutter im Süden.' },
+        { name: 'Bosse', info: 'Aschenkoloss im Westen, Brutmutter im Südosten, Dünenmutter im Süden.' },
       ] },
     ] };
   });

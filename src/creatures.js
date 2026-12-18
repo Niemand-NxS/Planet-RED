@@ -14,8 +14,10 @@ export const SPECIES = {
   worm: { name: 'Grabschlund', hp: 160, speed: 6.5, dmg: 28, reach: 3.5, size: 1.5, color: 0xffc0b0, accent: 0xa86a60, sight: 55, pack: [1, 1], when: 'any', temper: 'burrow', loot: { fluessigkeit: 5, druese: 1, gewebe: 2 } },
   koloss: { name: 'Der Aschenkoloss', hp: 1600, speed: 4.6, dmg: 34, reach: 8, size: 5.5, legs: 3, color: 0xb89890, accent: 0x806660, sight: 90, pack: [1, 1], when: 'any', temper: 'territory', armor: 1, boss: 1, loot: { panzer: 10, kristall: 8, druese: 4, gewebe: 8 } },
   mother: { name: 'Die Dünenmutter', hp: 1300, speed: 8, dmg: 36, reach: 7, size: 4, color: 0xf0a290, accent: 0x7c4a42, sight: 110, pack: [1, 1], when: 'any', temper: 'burrow', boss: 1, loot: { fluessigkeit: 14, kristall: 8, druese: 5 } },
+  brood: { name: 'Die Brutmutter', hp: 1500, speed: 5.8, dmg: 30, reach: 6, size: 4.2, legs: 3, color: 0xc79a82, accent: 0x7a3a30, sight: 120, pack: [1, 1], when: 'any', temper: 'territory', armor: 1, boss: 1, loot: { fluessigkeit: 10, kristall: 6, druese: 6, gewebe: 8 } },
+  larva: { name: 'Brutling', hp: 26, speed: 8.5, dmg: 7, reach: 1.4, size: 0.55, legs: 3, color: 0xd9b8a0, accent: 0x8a5a4a, sight: 90, pack: [1, 1], when: 'any', temper: 'hunter', loot: { gewebe: 1 } },
 };
-export const BOSSES = [{ id: 'koloss', x: -2350, z: 180 }, { id: 'mother', x: 620, z: 980 }];
+export const BOSSES = [{ id: 'koloss', x: -2350, z: 180 }, { id: 'mother', x: 620, z: 980 }, { id: 'brood', x: 2330, z: 2260 }];
 const NEST_SPOTS = [[190, -170, 'skitter'], [-330, 260, 'tank']];
 
 export const warm = (G, i = 0) => { const ids = Object.keys(SPECIES); if (i < ids.length) setTimeout(() => { template(ids[i], SPECIES[ids[i]]); warm(G, i + 1); }, 60); };

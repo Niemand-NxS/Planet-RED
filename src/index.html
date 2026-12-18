@@ -32,7 +32,7 @@ button:hover{background:rgba(238,227,211,.1)}
 #prompt{position:absolute;left:50%;top:60%;transform:translateX(-50%);pointer-events:auto;background:rgba(20,12,9,.7)}
 #prompt i{position:absolute;left:0;bottom:0;height:3px;background:#d9974f;width:0}
 #toast{position:absolute;pointer-events:none;width:100%;text-align:center;top:68%;opacity:0;transition:opacity .4s;font-size:13px}
-#vign{position:absolute;inset:0;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,transparent 45%,rgba(120,20,8,.85));z-index:-1}
+#bossbar{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:min(440px,70vw);text-align:center;z-index:3;pointer-events:none}#bossbar b{display:block;font-weight:400;font-size:13px;letter-spacing:.3em;text-transform:uppercase;color:#e6d0b8;text-shadow:0 1px 6px #000;margin-bottom:5px}#bossbar i{display:block;height:7px;background:rgba(20,12,8,.7);border:1px solid rgba(201,150,100,.5)}#bossbar u{display:block;height:100%;width:100%;background:#a8472a;transition:width .15s}#vign{position:absolute;inset:0;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,transparent 45%,rgba(120,20,8,.85));z-index:-1}
 #lids{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0}#lids.on{opacity:1}#lids i{position:absolute;left:0;width:100%;height:50%;background:#000}#lids i:first-child{top:0;box-shadow:0 8px 40px 20px #000}#lids i:last-child{bottom:0;box-shadow:0 -8px 40px 20px #000}#sub{position:fixed;left:6%;right:6%;bottom:16%;text-align:center;font-size:18px;color:#e6d8c6;opacity:0;transition:opacity 1.2s;z-index:7;pointer-events:none;text-shadow:0 1px 8px #000;letter-spacing:.03em}#skip{pointer-events:auto;cursor:pointer;position:fixed;right:18px;bottom:14px;font-size:12px;color:#a8998a;opacity:0;transition:opacity 1s;z-index:7}#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
 #panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,94vw);max-height:88vh;display:flex;flex-direction:column;background:rgba(24,16,12,.97);border-left:3px solid #a4502a;z-index:4}
 #panel header{display:flex;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid rgba(238,227,211,.15)}#panel h2{font-weight:400;font-size:16px;letter-spacing:.2em;text-transform:uppercase;flex:1}
@@ -70,7 +70,7 @@ button:hover{background:rgba(238,227,211,.1)}
   <div id="mark" hidden><i></i><span id="markD"></span></div>
   <div id="banner"><div id="bTitle"></div><div id="bSub"></div></div>
   <button id="prompt" hidden><span id="pLabel"></span><i id="pBar"></i></button>
-  <div id="toast"></div><div id="vign"></div>
+  <div id="bossbar" hidden><b id="bossn"></b><i><u id="bossf"></u></i></div><div id="toast"></div><div id="vign"></div>
   <button class="tb" id="bFire">Feuer</button><button class="tb" id="bFocus">Fokus</button><button class="tb" id="bJump">Sprung</button><button class="tb" id="bPause">II</button><button class="tb" id="bBag">Tasche</button><button class="tb" id="bHolster">Waffe</button>
 </div>
 <div id="stick"><i></i></div>

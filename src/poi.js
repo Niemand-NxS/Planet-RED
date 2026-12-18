@@ -10,6 +10,7 @@ export const TYPES = {
   nest: { name: 'Monsterhöhle', pad: 16 },
   feld: { name: 'Ressourcenfeld', pad: 10 },
   anlage: { name: 'Unterirdische Anlage', pad: 24 },
+  arena: { name: 'Wächterstätte', pad: 36 },
 };
 // Orte mit den drei Antennenteilen + erste Ziele in Startnähe
 export const FIXED = [
@@ -17,8 +18,10 @@ export const FIXED = [
   { id: 'h0', type: 'hoehle', x: -200, z: -110 },
   { id: 'a0', type: 'anlage', x: 330, z: 230 },
   { id: 's1', type: 'station', x: 120, z: -2150, part: 'phasenplatte' },
-  { id: 'w1', type: 'wrack', x: -2250, z: -90, part: 'antennenkern' },
-  { id: 'a1', type: 'anlage', x: 2250, z: 2150, part: 'verstaerker' },
+  { id: 'w1', type: 'wrack', x: -2250, z: -90 },
+  { id: 'a1', type: 'anlage', x: 2250, z: 2150 },
+  { id: 'k1', type: 'arena', x: -2350, z: 180, part: 'antennenkern' },
+  { id: 'n1', type: 'arena', x: 2330, z: 2260, part: 'verstaerker' },
 ];
 const cache = new Map();
 function cell(i, j) {

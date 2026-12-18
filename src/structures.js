@@ -219,6 +219,27 @@ export const BUILD = {
     return { ...out, crates: [[-5, -4], [3, -7]], term: null, guard: true };
   },
 
+  // Wächterstätte: Nest der Brutmutter (n1) oder Kolosshöhle (k1). Eier und Podest kommen dynamisch aus bosses.js
+  arena(g, r, seed, poi) {
+    const walls = [];
+    if (poi.id === 'n1') {
+      const prof = [[0, -0.08], [3.4, -0.08], [3.9, 0.3], [4.9, 0.95], [5.7, 0.9], [6.5, 0.35], [7.2, 0.0]].map((q) => new THREE.Vector2(...q));
+      add(g, new THREE.LatheGeometry(prof, 40), flesh, 0, 0, 0);
+      for (let i = 0; i < 26; i++) { const a = i * 0.2417 + r(i) * 0.1, d = 5.2 + r(i + 20) * 1.0; add(g, new THREE.TorusGeometry(0.5 + r(i + 40) * 0.5, 0.1, 6, 12, 3.1), bone, Math.cos(a) * d, 0.5, Math.sin(a) * d, r(i) * 1.5, r(i + 60) * 6, 0); }
+      for (let i = 0; i < 14; i++) { const a = r(i + 200) * 6.28, d = 9 + r(i + 210) * 14; add(g, new THREE.CylinderGeometry(0.03, 0.22, 1.6 + r(i) * 1.8, 6), bone, Math.cos(a) * d, 0.6, Math.sin(a) * d, (r(i) - 0.5) * 0.5, 0, (r(i + 5) - 0.5) * 0.5); }
+    } else {
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.698 + r(i) * 0.2, d = 17 + r(i + 30) * 2, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 3 + r(i + 50) * 5;
+        add(g, new THREE.CylinderGeometry(0.9, 1.15, h, 8), stone, x, h / 2 - 0.2, z, 0, r(i) * 6, (r(i + 9) - 0.5) * 0.12);
+        walls.push([x, z, 1.2]);
+        if (i % 2) rock(g, x * 1.12, 0, z * 1.12, 1.2 + r(i), i, rockDark, 0.6);
+      }
+      for (let i = 0; i < 6; i++) { const a = r(i + 300) * 6.28, d = 6 + r(i + 310) * 9; add(g, new THREE.TorusGeometry(0.9 + r(i) * 0.6, 0.12, 6, 14, 3.4), bone, Math.cos(a) * d, 0.1, Math.sin(a) * d, Math.PI / 2 * r(i), r(i) * 6, 0); }
+      for (let i = 0; i < 5; i++) { const a = i * 1.257, d = 10; const w = 0.35; const prism = new THREE.LatheGeometry([[0, 0], [w, 0.1], [w * 0.85, 2.4], [0, 3]].map((q) => new THREE.Vector2(...q)), 6); add(g, prism, crystal, Math.cos(a) * d, 0, Math.sin(a) * d, (r(i) - 0.5) * 0.3, i, 0); }
+    }
+    return { crates: [], term: null, walls };
+  },
+
   feld(g, r) {
     const mine = [];
     for (let i = 0; i < 5; i++) {

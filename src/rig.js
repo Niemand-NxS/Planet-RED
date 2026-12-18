@@ -339,6 +339,14 @@ const SP = {
   },
   worm: { worm: true }, mother: { worm: true },
 };
+SP.larva = SP.skitter;
+SP.brood = {
+  ...SP.tank, mul: { head: 0.7, body: 0.45, neck: 0.8, tail: 0.6, leg: 0.6 },
+  extras(T, e) {
+    SP.tank.extras(T, e);
+    for (let k = 0; k < 6; k++) { const sd = k % 2 ? 1 : -1; T.deco('root', 'ball', [sd * 0.27, e.H + 0.36, -0.1 - Math.floor(k / 2) * 0.23], 0.13 + (k % 3) * 0.015, null, 'core'); }
+  },
+};
 
 // ---------- Instanz ----------
 const tA = new V3(), tB = new V3(), tC = new V3(), tK = new V3(), tN = new V3(), tG = new V3(), tD = new V3(), tQ = new THREE.Quaternion(), mA = new THREE.Matrix4();
@@ -440,7 +448,7 @@ export class Rig {
     this.pitch = lerp(this.pitch, pitchT, k8); this.roll = lerp(this.roll, rollT, k8); this.py = lerp(this.py, meanY, k8);
     // --- Ausdruck ---
     const wd = S.boss ? 0.5 : 0.26;
-    const rear = c.wind > 0 ? smooth(0, 1, 1 - c.wind / wd) : 0;
+    const rear = Math.max(c.wind > 0 ? smooth(0, 1, 1 - c.wind / wd) : 0, c.rearAmt || 0);
     const lp = c.lunge > 0 ? 1 - c.lunge / 0.35 : 0, thrust = c.lunge > 0 ? Math.sin(Math.PI * lp) : 0;
     const angry = c.alert > 0 && c.target ? 1 : 0;
     let ang = 0;

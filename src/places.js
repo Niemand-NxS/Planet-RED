@@ -58,7 +58,7 @@ export function createPlaces(scene, G) {
     const g = new THREE.Group();
     const seed = Math.abs(Math.floor(poi.x * 7 + poi.z * 13));
     const r = (i) => hash(seed, i, 555);
-    const info = BUILD[poi.type](g, r, seed % 97);
+    const info = BUILD[poi.type](g, r, seed % 97, poi);
     const y = height(poi.x, poi.z + (poi.type === 'anlage' ? 22 : 0));
     const base = poi.type === 'anlage' ? y : height(poi.x, poi.z);
     g.position.set(poi.x, base, poi.z); scene.add(g);
@@ -117,7 +117,7 @@ export function createPlaces(scene, G) {
     if (['station', 'anlage', 'ruine', 'wrack'].includes(place.poi.type) && !G.save.blueprints.includes(place.poi.id)) {
       G.save.blueprints.push(place.poi.id); got.push('Bauplandaten');
     }
-    const part = place.poi.part;
+    const part = place.poi.id === 's1' ? place.poi.part : null; // Antennenteile der Bosse liegen in der Wächterstätte
     if (part && !G.save.parts.includes(part)) { G.save.parts.push(part); G.banner(G.ITEMS[part], `Antennenteil ${G.save.parts.length}/3`); }
     G.toast(got.join(' · ') || 'Rucksack voll'); G.persist();
   }
@@ -188,7 +188,7 @@ export function createPlaces(scene, G) {
       marks = marks.slice(0, 5);
       if (lvl) for (const c of G.eco.list) if (!c.dead && marks.length < 9 && Math.hypot(c.x - p.x, c.z - p.z) < range / 2) marks.push({ x: c.x, z: c.z, name: c.S.name, foe: true });
       // Antennenteile: grobe Fernpeilung funktioniert immer
-      for (const [part, x, z] of [['antennenkern', -2250, -90], ['phasenplatte', 120, -2150], ['verstaerker', 2250, 2150]])
+      for (const [part, x, z] of [['antennenkern', -2350, 180], ['phasenplatte', 120, -2150], ['verstaerker', 2330, 2260]])
         if (!G.save.parts.includes(part) && !marks.some((m) => m.part === part)) marks.push({ x, z, name: 'Fernsignal: ' + G.ITEMS[part], part });
       G.sfx.read(); G.toast(marks.length ? `${marks.length} Signale auf dem Kompass` : 'Keine Signale in Reichweite');
     },

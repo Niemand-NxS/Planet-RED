@@ -8,6 +8,7 @@ import { clamp, lerp, smooth } from './noise.js';
 import { initAudio, updateAudio, sfx, setVolume } from './audio.js';
 import * as cloud from './cloud.js';
 import { createStation } from './station.js';
+import { createBosses } from './bosses.js';
 import { Ecosystem, warm } from './creatures.js';
 import { PlayerBody } from './body.js';
 import { createPanel } from './panel.js';
@@ -63,7 +64,7 @@ G.eco = eco;
 const pbody = new PlayerBody(scene);
 setTimeout(() => warm(G), 1500);
 G.dust = (x, y, z, n, s) => weapon.burstAt(new THREE.Vector3(x, y, z), n, s);
-weapon.onHit = (pos, s) => { if (s.seen.has('hit') && !s.lance) return 0; for (const c of eco.list) if (!s.seen.has(c) && c.test(pos, s.last)) { s.seen.add(c); return eco.hit(pos, s.power, s.last); } return 0; };
+weapon.onHit = (pos, s) => { if (s.seen.has('hit') && !s.lance) return 0; for (const c of eco.list) if (!s.seen.has(c) && c.test(pos, s.last)) { s.seen.add(c); return eco.hit(pos, s.power, s.last); } return G.bosses.hit(pos, s.power, s.last) ? 1 : 0; };
 
 let toastT = 0, hurtT = 0;
 function toast(text) { $('toast').textContent = text; $('toast').style.opacity = 1; toastT = 3; }
@@ -117,7 +118,7 @@ G.comms = createComms(G);
 G.interactions.push(() => G.safeCave() ? { label: sky.sunDir.y < 0.1 ? 'Bis zum Morgen schlafen' : 'Bis zum Abend rasten', hold: 1, run: () => { G.sleep(); persist(); } } : null);
 G.records = createRecords(G);
 G.pixelHeight = () => renderer.domElement.height;
-const effects = createEffects(scene, G);
+const effects = createEffects(scene, G); G.effects = effects;
 weapon.onGround = (pos, power) => {
   effects.ground(pos, power);
   const d = pos.distanceTo(camera.position);
@@ -140,6 +141,7 @@ let shakeT = 0;
 G.shake = (v) => (shakeT = Math.max(shakeT, v));
 G.activities = createActivities(scene, G);
 G.quests = createQuests(G, { x: 0, z: -8 });
+G.bosses = createBosses(G);
 const holster = () => { if (!running) return; weapon.holstered = !weapon.holstered; chargeT = 0; toast(weapon.holstered ? 'Waffe weggepackt · schneller unterwegs' : 'Waffe gezogen'); };
 G.onContact = () => G.records.contact();
 G.interactions.push(() => (save.log && Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5) || G.base.near('werkbank', p.pos.x, p.pos.z, 3.5) ? { label: 'Werkbank benutzen', run: () => G.upgrades.open() } : null);
@@ -566,7 +568,7 @@ function frame(now) {
     const run = move > 7;
     eco.update(dt, p.pos, sky.sunDir.y < -0.03, fireQueued || weapon.cool > 0.1 ? 90 : run ? 34 : 0, G.storm);
     survive(dt, sunVal, move);
-    G.places.update(dt);
+    G.places.update(dt); G.bosses.update(dt);
     G.activities.update(dt);
     G.quests.update(dt);
     const cave = !!G.safeCave();
