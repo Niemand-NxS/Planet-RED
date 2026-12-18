@@ -409,12 +409,12 @@ export class Rig {
     const dBase = 0.13 + 0.12 * Math.sqrt(s);
     for (const L of this.legs) {
       const d = L.d, lead = clamp(v, 0, 6) * 0.1, hx = d.home[0], hz = d.home[1] + lead;
-      const th = d.stride * (0.6 + clamp(v / (1.2 * (d.L1 + d.L2)), 0, 1.5));
+      const th = d.stride * (0.45 + clamp(v / (2.2 * (d.L1 + d.L2)), 0, 1));
       const dx = (L.fx - c.x) / s, dz = (L.fz - c.z) / s, lx = dx * cos - dz * sin, lz = dx * sin + dz * cos;
       if (!L.step && !dead) {
         const dev = Math.hypot((lx - hx) * 2.6, lz - hz);
-        if ((dev > th && !stepping[1 - d.group]) || dev > th * 2.4) {
-          const tz = hz + clamp(v, 0, 6) * 0.07, dur = clamp(Math.max(dBase * 1.2, 1.6 * th / Math.max(v, 0.3)), 0.09, 0.55) * (S.boss ? 1.1 : 1);
+        if ((dev > th && (!stepping[1 - d.group] || v > 3.5)) || dev > th * 1.8) {
+          const dur = clamp(Math.max(dBase * 0.9, 0.9 * th / Math.max(v, 0.3)), 0.09, 0.5) * (S.boss ? 1.1 : 1), tz = hz + v * dur + th * 0.5 * clamp(v / 1.5);
           L.step = { t: 0, dur, x0: L.fx, z0: L.fz, x1: c.x + (hx * cos + tz * sin) * s, z1: c.z + (-hx * sin + tz * cos) * s };
           stepping[d.group] = true;
         }
