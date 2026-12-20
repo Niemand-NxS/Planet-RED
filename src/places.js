@@ -156,9 +156,10 @@ export function createPlaces(scene, G) {
     update(dt) {
       const p = G.p.pos;
       if ((timer -= dt) <= 0) {
-        timer = 0.5;
+        timer = 0.25;
         const want = poisNear(p.x, p.z, 520), ids = new Set(want.map((w) => w.id));
-        for (const w of want) if (!live.has(w.id)) spawn(w);
+        const miss = want.filter((w) => !live.has(w.id)).sort((a, c) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(c.x - p.x, c.z - p.z));
+        if (miss.length) spawn(miss[0]); // pro Tick nur ein Ort, damit beim schnellen Fahren nichts ruckelt
         for (const [id, pl] of live) {
           if (!ids.has(id)) { despawn(id, pl); continue; }
           if (!G.save.visited.includes(id) && Math.hypot(pl.poi.x - p.x, pl.poi.z - p.z) < 30) { G.save.visited.push(id); G.banner(TYPES[pl.poi.type].name, 'Ort entdeckt'); }

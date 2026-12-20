@@ -47,6 +47,7 @@ export const sfx = {
       engO.connect(engF); engO2.connect(engF); engF.connect(engG).connect(master); engO.start(); engO2.start();
     }
     const t = ctx.currentTime;
+    for (const pa of [engO.frequency, engO2.frequency, engF.frequency, engG.gain]) pa.cancelScheduledValues(t);
     engO.frequency.setTargetAtTime(48 + v * 90 + (boost ? 22 : 0), t, 0.08); engO2.frequency.setTargetAtTime(97 + v * 170, t, 0.08);
     engF.frequency.setTargetAtTime(260 + v * 900 + (boost ? 500 : 0), t, 0.1); engG.gain.setTargetAtTime(v > 0.005 ? 0.05 + v * 0.1 : 0, t, 0.15);
   },

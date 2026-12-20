@@ -545,7 +545,7 @@ function movePlayer(dt) {
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   const sd = rd ? 0.3 : 1;
   const tx = (-sin * f + cos * s * sd) * speed, tz = (-cos * f - sin * s * sd) * speed;
-  const k = 1 - Math.exp(-dt * (rd ? (f > 0.1 ? 1.15 : 0.6) : p.ground ? 10 : 1.5));
+  const k = 1 - Math.exp(-dt * (rd ? (f > 0.1 ? 1.7 : 0.7) : p.ground ? 10 : 1.5));
   p.vx = lerp(p.vx, tx, k); p.vz = lerp(p.vz, tz, k);
   let nx = p.pos.x + p.vx * dt, nz = p.pos.z + p.vz * dt;
   // Steilwände blockieren: entlang der Wand gleiten
@@ -720,7 +720,7 @@ function frame(now) {
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 8)); camera.updateProjectionMatrix(); }
 
   pbody.update(dt, p, move, camera);
-  world.update(p.pos.x, p.pos.z, world.chunks.size < 40 ? 24 : 6);
+  world.update(p.pos.x, p.pos.z, world.chunks.size < 40 ? 24 : G.bike.riding ? 10 : 6);
   sky.update(save.time, camera.position, elapsed, running ? dt : 0, (12 / world.radius) * G.weather.fog);
   G.cave.update(dt, camera); G.cave.apply(sky);
   sky.sun.intensity *= G.weather.kind === 'sturm' ? 1 - G.weather.power * 0.75 : 1;

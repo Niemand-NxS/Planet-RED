@@ -69,12 +69,13 @@ function buildModel() {
   glass.rotation.x = -0.3;
   // Hände auf den Griffen (Handschuh + Ärmel), nur in der Ich-Ansicht relevant
   const glove = new THREE.MeshStandardMaterial({ color: 0x2c2520, roughness: 0.85 }), sleeve = new THREE.MeshStandardMaterial({ color: 0x554e44, roughness: 0.95 }), cuff = new THREE.MeshStandardMaterial({ color: 0x8c4426, roughness: 0.7 });
+  const hands = new THREE.Group(); body.add(hands); hands.visible = false;
   for (const sx of [-1, 1]) {
-    const h = add(new THREE.SphereGeometry(0.048, 12, 10), glove, sx * 0.33, 1.0, -0.5); h.scale.set(1.15, 0.9, 1.35);
+    const h = add(new THREE.SphereGeometry(0.048, 12, 10), glove, sx * 0.33, 1.0, -0.5, hands); h.scale.set(1.15, 0.9, 1.35);
     const fa = new THREE.Vector3(sx * 0.27, 1.13, 0.05), hand = new THREE.Vector3(sx * 0.33, 1.015, -0.47), mid = fa.clone().lerp(hand, 0.18);
-    const len = fa.distanceTo(hand), arm = add(new THREE.CylinderGeometry(0.042, 0.036, len, 12), sleeve, 0, 0, 0);
+    const len = fa.distanceTo(hand), arm = add(new THREE.CylinderGeometry(0.042, 0.036, len, 12), sleeve, 0, 0, 0, hands);
     arm.position.copy(hand).lerp(fa, 0.5); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), fa.clone().sub(hand).normalize());
-    const cf = add(new THREE.CylinderGeometry(0.046, 0.046, 0.03, 12), cuff, 0, 0, 0); cf.position.copy(hand).lerp(fa, 0.14); cf.quaternion.copy(arm.quaternion);
+    const cf = add(new THREE.CylinderGeometry(0.046, 0.046, 0.03, 12), cuff, 0, 0, 0, hands); cf.position.copy(hand).lerp(fa, 0.14); cf.quaternion.copy(arm.quaternion);
     void mid;
   }
   // Schwebedüsen unten (warm glühend) vorn und hinten
@@ -93,10 +94,9 @@ function buildModel() {
   const ant = add(new THREE.CylinderGeometry(0.004, 0.007, 0.7, 6), dark, 0.2, 1.1, 0.92); ant.rotation.z = -0.1; ant.rotation.x = 0.15;
   // Kleine Details: Tankdeckel, Kabelbündel
   add(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 14), dark, 0.0, 0.8, -0.05);
-  const light = new THREE.PointLight(0xff9040, 0, 9, 2); light.position.set(0, 0.1, 0); body.add(light);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.scale.set(0.6, 1.1, 1); g.add(shadow);
   g.traverse((o) => { o.castShadow = false; });
-  return { g, body, fan, pads, light, shadow };
+  return { g, body, fan, pads, hands, shadow };
 }
 
 export function createBike(G) {
@@ -140,7 +140,7 @@ export function createBike(G) {
     m.body.rotation.set(-0.24 * bury, 0, 0.3 * bury);
     m.shadow.visible = a > 0.95; m.shadow.position.y = 0.03 - (m.g.position.y - g);
     for (const f of m.pads) f.material.opacity = 0;
-    m.light.intensity = 0;
+    m.hands.visible = false;
     if (st.mound) {
       st.mound.position.set(b.x, g - 0.1, b.z); st.mound.rotation.y = b.yaw;
       st.mound.scale.set(lerp(1.75, 2.4, a), lerp(0.58, 0.05, a), lerp(1.35, 1.9, a));
@@ -169,10 +169,9 @@ export function createBike(G) {
     return { label: 'Aufsteigen', run: mount };
   });
 
-  const ramTmp = new THREE.Vector3();
-  return {
+    return {
     get riding() { return st.riding; }, get speed() { return st.speed; }, mount, dismount,
-    maxSpeed(boost) { const c = sv().charge; return c <= 0.2 ? 3.2 : boost ? 38 : 24; },
+    maxSpeed(boost) { const c = sv().charge; return c <= 0.2 ? 3.2 : boost ? 64 : 40; },
     seat: SEAT,
     update(dt) {
       const b = sv(); st.t += dt;
@@ -195,21 +194,21 @@ export function createBike(G) {
         bd.rotation.x = lerp(bd.rotation.x, Math.atan2(hF - hB, 2.4) * 0.9 + Math.sin(st.t * 3) * 0.004, 1 - Math.exp(-dt * 8));
         bd.rotation.z = lerp(bd.rotation.z, clamp(-side * 0.018, -0.3, 0.3), 1 - Math.exp(-dt * 6));
         m.shadow.visible = true; m.shadow.position.y = g - p.pos.y + 0.03;
-        const lvl = clamp(sp / 26), on = b.charge > 0.2 ? 1 : 0.1;
-        for (const f of m.pads) f.material.opacity = (0.3 + lvl * 0.5 + (boost ? 0.2 : 0)) * on * (0.85 + Math.random() * 0.15);
-        m.light.intensity = (1.5 + lvl * 5) * on; m.fan.rotation.z += dt * (10 + sp * 2.2) * on;
-        sfx.engine(lvl * on + 0.12 * on, boost);
+        const lvl = clamp(sp / 44), on = b.charge > 0.2 ? 1 : 0.1;
+        for (const f of m.pads) f.material.opacity = (0.35 + lvl * 0.55 + (boost ? 0.2 : 0)) * on * (0.85 + Math.random() * 0.15);
+        m.hands.visible = true; m.fan.rotation.z += dt * (10 + sp * 2.2) * on;
+        if ((st.sndT = (st.sndT || 0) - dt) < 0) { st.sndT = 0.12; sfx.engine(lvl * on + 0.12 * on, boost); }
         b.x = p.pos.x; b.z = p.pos.z; b.yaw = yaw;
         // Staub unter den Düsen
         if (sp > 2 && (st.dustT -= dt) < 0) { st.dustT = 0.06; G.dust(p.pos.x - fx * 0.9, g + 0.15, p.pos.z - fz * 0.9, 2, 0.8 + lvl); }
         // Rammen: Kreaturen vor dem Bike werden getroffen
-        if (sp > 11) for (const c of G.eco.list) {
+        if (sp > 14) for (const c of G.eco.list) {
           if (c.dead || c.hitBike > st.t) continue;
-          const dx = c.pos.x - p.pos.x, dz = c.pos.z - p.pos.z, r = 1.6 + (c.scale || 1) * 0.5;
+          const dx = c.x - p.pos.x, dz = c.z - p.pos.z, r = 1.6 + (c.scale || 1) * 0.5;
           if (dx * dx + dz * dz < r * r && (dx * fx + dz * fz) > 0) {
-            c.hitBike = st.t + 1; G.eco.damage(c, 18 + sp * 2.2, true); G.shake(0.5); sfx.impact(1);
-            p.vx *= 0.55; p.vz *= 0.55; ramTmp.set(dx, 0, dz).normalize(); c.pos.addScaledVector(ramTmp, 1.5);
-            G.hurt?.(3 + sp * 0.12, c.pos.x, c.pos.z);
+            c.hitBike = st.t + 1; G.eco.damage(c, 18 + sp * 2.2, true); G.shake(0.5);
+            p.vx *= 0.55; p.vz *= 0.55; const l = Math.hypot(dx, dz) || 1; c.x += dx / l * 1.5; c.z += dz / l * 1.5;
+            G.hurt?.(3 + sp * 0.12, c.x, c.z);
           }
         }
         if (b.charge <= 0 && !st.empty) { st.empty = true; G.toast('Akku leer – im Sonnenlicht laden'); }
