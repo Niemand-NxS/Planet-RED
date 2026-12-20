@@ -267,9 +267,17 @@ function worm(S, mother) {
     }
   }
   const r0 = rad(0);
-  for (let k = 0; k < 10; k++) { const a = k * 0.628; T.deco('w0', 'spike', [Math.cos(a) * r0 * 0.62, Math.sin(a) * r0 * 0.62, r0 * 0.78], [r0 * 0.07, r0 * 0.5, r0 * 0.07], [Math.PI / 2 - Math.sin(a) * 0.4, 0, Math.cos(a) * -0.4], 'tooth'); }
-  T.deco('w0', 'disc', [0, 0, r0 * 0.74], [r0 * 0.6, r0 * 0.6, 1], null, 'mouth');
-  T.deco('w0', 'ball', [0, 0, r0 * 0.7], r0 * 0.24, null, 'core'); T.core = true;
+  // Maul: dunkler Schlund vorn am Kopf, zwei Zahnkränze (öffnen sich beim Angriff, siehe setWorm)
+  T.r0 = r0;
+  T.deco('w0', 'disc', [0, 0, r0 * 0.93], [r0 * 0.46, r0 * 0.46, 1], null, 'mouth'); T.decor[T.decor.length - 1].maw = { disc: true };
+  const tooth = (a, rr, len, wd, inw) => {
+    const z = Math.sqrt(Math.max(0.05, r0 * r0 - rr * rr)) * 0.96;
+    T.deco('w0', 'spike', [Math.cos(a) * rr, Math.sin(a) * rr, z], [wd, len, wd], null, 'tooth');
+    T.decor[T.decor.length - 1].maw = { a, rr, z, inw };
+  };
+  for (let k = 0; k < 16; k++) tooth(k * 0.3927 + 0.1, r0 * 0.5, r0 * 0.5, r0 * 0.065, 0.5);
+  for (let k = 0; k < 10; k++) tooth(k * 0.6283 + 0.3, r0 * 0.3, r0 * 0.34, r0 * 0.05, 0.6);
+  T.deco('w0', 'ball', [0, 0, r0 * 0.8], r0 * 0.2, null, 'core'); T.core = true;
   T.extraHits.push({ bone: 'w0', a: [0, 0, r0 * 0.7], b: [0, 0, r0 * 0.7], r: r0 * 0.3, m: 2.5 });
   return finish(T, S, { head: 2.2, body: 0.8 }, 0.06, null, 9);
 }
@@ -293,6 +301,7 @@ function finish(T, S, mul, cell, _lc, forceR) {
   return T;
 }
 
+const UPY = new V3(0, 1, 0);
 const TPL = {};
 export function template(id, S) {
   if (TPL[id]) return TPL[id];
@@ -376,7 +385,8 @@ export class Rig {
       m.position.copy(new V3(...d.p).sub(T.bones[d.bone].rest)); m.scale.set(...d.s); m.rotation.set(...d.rot); m.castShadow = true;
       b.add(m); return m;
     };
-    for (const d of T.decor) { const m = addDecor(d); if (d.m === 'core') this.core = m; }
+    this.maw = [];
+    for (const d of T.decor) { const m = addDecor(d); if (d.m === 'core') this.core = m; if (d.maw) this.maw.push({ m, ...d.maw }); }
     if ((c.elite || c.S.boss) && !T.cfg.worm) {
       const H = T.cfg.H, rr = T.cfg.rump[1];
       for (let i = 0; i < 9; i++) addDecor({ bone: T.idx.root, kind: 'shard', p: [(noise(i, 1) - 0.5) * rr * 1.2, H + rr * 0.85, (noise(i, 3) - 0.6) * 1.1], s: [0.06, 0.26, 0.06], rot: [noise(i, 4) - 0.5, 0, noise(i, 5) - 0.5], m: 'crystal' });
@@ -510,6 +520,15 @@ export class Rig {
       const a = P[Math.max(i - 1, 0)], z = P[Math.min(i + 1, n - 1)];
       tD.set(a.x - z.x, a.y - z.y, a.z - z.z); if (tD.lengthSq() < 1e-8) tD.set(0, 0, 1);
       quatZY(tD, UP, tQ); b.quaternion.copy(tQ);
+    }
+    // Maul öffnen/schließen
+    const o = c.mawOpen || 0, r0 = this.T.r0;
+    for (const t of this.maw) {
+      if (t.disc) { const k = r0 * 0.46 * (1 + o * 0.4); t.m.scale.set(k, k, 1); continue; }
+      const rr = t.rr * (1 + o * 0.7), tilt = t.inw * (1 - o * 1.6);
+      t.m.position.set(Math.cos(t.a) * rr, Math.sin(t.a) * rr, t.z - o * r0 * 0.08);
+      tD.set(-Math.cos(t.a) * tilt, -Math.sin(t.a) * tilt, 1).normalize();
+      t.m.quaternion.setFromUnitVectors(UPY, tD);
     }
     this.mat.emissive.setRGB((c.flinch || 0) * 0.5, (c.flinch || 0) * 0.14, (c.flinch || 0) * 0.05);
     c.g.updateMatrixWorld(true);

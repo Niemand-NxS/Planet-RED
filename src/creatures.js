@@ -1,7 +1,7 @@
 // Ökosystem: prozedurale Kreaturen mit IK-Beinen, Verhalten, Nester, Jagd, Bosse
 import * as THREE from 'three';
 import { height, weights } from './regions.js';
-import { clamp, lerp, noise } from './noise.js';
+import { clamp, lerp, noise, smooth } from './noise.js';
 import { sfx } from './audio.js';
 import { Rig, template } from './rig.js';
 import { poisNear } from './poi.js';
@@ -150,6 +150,7 @@ export class Ecosystem {
           if (c.moving && c.wx !== undefined && Math.hypot(c.wx - c.x, c.wz - c.z) > 2) { tx = c.wx; tz = c.wz; speed = S.speed * 0.25; }
         }
         if (Math.random() < dt * 0.04) sfx.creature(c.scale, false, clamp(1 - dist / 160) * 0.6);
+        if (c.worm) speed *= clamp(1 - c.emerge * 1.6, 0, 1);            // aufgerichtet bleibt er stehen
         if (speed > 0) {
           let diff = Math.atan2(tx - c.x, tz - c.z) - c.yaw;
           diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -197,20 +198,53 @@ export class Ecosystem {
     for (const q of poisNear(c.x, c.z, 24)) if (q.type === 'hoehle') push(q.x, q.z, 13 + c.scale * 0.8);
   }
   animateWorm(c, dt, dist, speed) {
-    const s = c.scale, up = !c.dead && c.target && dist < c.S.reach + s * 3;
-    c.emerge = c.dead ? 0.5 : clamp(c.emerge + (up ? dt * 1.6 : -dt * 0.7));
+    const s = c.scale, N = 11, seg = s * 0.55;
+    const up = !c.dead && c.target && dist < c.S.reach + s * 3;
+    c.emerge = c.dead ? lerp(c.emerge, 0.3, 1 - Math.exp(-dt * 1.5)) : clamp(c.emerge + (up ? dt * 1.4 : -dt * 0.6));
+    const E = smooth(0, 1, c.emerge);
     c.clock = (c.clock || 0) + dt;
-    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), P = c.pts ||= Array.from({ length: 11 }, () => new THREE.Vector3());
-    for (let i = 0; i < 11; i++) {
-      const t = i / 10, g = P[i];
-      if (c.dead) g.set(-fx * i * s * 0.62, height(c.x - fx * i * s * 0.62, c.z - fz * i * s * 0.62) - c.y + s * 0.3, -fz * i * s * 0.62);
-      else {
-        const e = c.emerge, wind = c.wind > 0 ? 1 - c.wind / (c.S.boss ? 0.5 : 0.26) : 0;
-        const arc = Math.sin(clamp(1 - t * 0.9) * 1.9) * s * 4 * e * (1 + wind * 0.25 - Math.sin(Math.PI * (c.lunge > 0 ? 1 - c.lunge / 0.35 : 0)) * 0.2);
-        const hump = (1 - e) * (Math.sin(c.clock * 6 - i * 0.9) * s * 0.55 - s * 0.75);
-        g.set(-fx * i * s * 0.55 * (1 - e * 0.5) + Math.sin(c.clock * 2 + i * 0.5) * s * 0.12, arc + hump - e * t * s, -fz * i * s * 0.55 * (1 - e * 0.5));
-        if (c.lunge > 0) { const k = Math.sin(Math.PI * (1 - c.lunge / 0.35)) * s * 1.6 * (1 - t); g.x += fx * k; g.z += fz * k; }
+    c.ph = (c.ph || 0) + dt * 0.5 + speed * dt / s * 1.5;                // Wellenphase wandert mit der Strecke
+    if (c.dead) c.dk = Math.min(1, (c.dk || 0) + dt / 2.4);
+    const dk = c.dk || 0;
+    // Maul: offen beim Ausholen/Zuschnappen, leicht offen beim Aufrichten
+    const mTarget = c.dead ? 0.15 : c.wind > 0 || c.lunge > 0 ? 1 : E * 0.3 + (c.target ? 0.1 : 0);
+    c.mawOpen = lerp(c.mawOpen || 0, mTarget, 1 - Math.exp(-dt * (mTarget > (c.mawOpen || 0) ? 14 : 5)));
+    // Spur des Kopfes: der Körper folgt dem Weg, den der Kopf genommen hat
+    const tr = c.trail ||= [];
+    if (tr.length && Math.hypot(c.x - tr[0].x, c.z - tr[0].z) > seg * 6) tr.length = 0;
+    if (!tr.length || Math.hypot(c.x - tr[0].x, c.z - tr[0].z) > seg * 0.3) { tr.unshift({ x: c.x, z: c.z }); if (tr.length > 48) tr.pop(); }
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), P = c.pts ||= Array.from({ length: N }, () => new THREE.Vector3());
+    const at = (d, out) => {            // Punkt in Entfernung d hinter dem Kopf auf der Spur
+      let px = c.x, pz = c.z, rem = d;
+      for (let k = 0; k < tr.length; k++) {
+        const q = tr[k], l = Math.hypot(q.x - px, q.z - pz);
+        if (l >= rem && l > 1e-6) { out.x = px + (q.x - px) * rem / l; out.z = pz + (q.z - pz) * rem / l; return; }
+        rem -= l; px = q.x; pz = q.z;
       }
+      const dx = tr.length > 1 ? px - tr[tr.length - 2].x : -fx, dz = tr.length > 1 ? pz - tr[tr.length - 2].z : -fz, dl = Math.hypot(dx, dz) || 1;
+      out.x = px + dx / dl * rem; out.z = pz + dz / dl * rem;
+    };
+    const q = this._q ||= { x: 0, z: 0 }, px = -fz, pz = fx;            // Querrichtung
+    const wind = c.wind > 0 ? 1 - c.wind / (c.S.boss ? 0.5 : 0.26) : 0;
+    for (let i = 0; i < N; i++) {
+      const t = i / (N - 1), g = P[i];
+      at(i * seg * (1 - E * 0.45), q);
+      // Lebendpose
+      const slither = Math.sin(c.ph * 2 - i * 0.8) * s * 0.2 * (1 - E) + Math.sin(c.clock * 1.1 + i * 0.4) * s * 0.12 * E * (1 - t * 0.5);
+      let ax = q.x - c.x + px * slither, az = q.z - c.z + pz * slither;
+      const arc = Math.sin(clamp(1 - t * 0.9) * 1.9) * s * 4 * E * (1 + wind * 0.25 - Math.sin(Math.PI * (c.lunge > 0 ? 1 - c.lunge / 0.35 : 0)) * 0.2);
+      const hump = (1 - E) * (Math.sin(c.ph * 2 - i * 0.9) * s * 0.45 - s * 0.7);
+      let ay = height(c.x + ax, c.z + az) - c.y + arc + hump - E * t * s + Math.sin(c.clock * 1.7 - i * 0.5) * s * 0.06 * E;
+      if (c.lunge > 0) { const k = Math.sin(Math.PI * (1 - c.lunge / 0.35)) * s * 1.6 * (1 - t); ax += fx * k; az += fz * k; }
+      if (dk > 0) {
+        // Sterben: kurzes Zucken, dann sackt der Körper von oben her auf den Boden
+        const th = Math.max(0, 1 - dk / 0.55) * Math.sin(c.clock * 13 - i * 0.9) * s * 0.35;
+        const kk = smooth(0, 1, clamp(dk * 1.3 - t * 0.25 - 0.12));
+        const dx = -fx * i * s * 0.6 + px * Math.sin(i * 0.8 + 1) * s * 0.35 * kk, dz = -fz * i * s * 0.6 + pz * Math.sin(i * 0.8 + 1) * s * 0.35 * kk;
+        const dy = height(c.x + dx, c.z + dz) - c.y + s * (0.52 - i * 0.025);
+        ax = lerp(ax, dx, kk) + px * th; az = lerp(az, dz, kk) + pz * th; ay = lerp(ay, dy, kk);
+      }
+      g.set(ax, ay, az);
     }
     c.g.rotation.y = 0;
     if (dist < 220) c.rig.setWorm(c, P);
