@@ -23,6 +23,7 @@ export function createQuests(G, pod) {
     { name: 'Beschaffe Nahrung und Wasser', hint: () => 'Erlege eine Kreatur, geh zum Kadaver und halte E.', done: () => s().stats.harvested > 0 },
     { name: 'Sichere dir einen Schlafplatz', hint: () => 'Schlaf in der Höhle westlich. Kreaturen kommen dort nicht hinein.', done: () => s().slept, at: () => spot('h0') },
     { name: 'Verbessere deine Ausrüstung', hint: () => 'Werkbank an der Kapsel. Material liegt in Kisten und Kadavern.', done: () => Object.keys(s().up).length > 0, at: () => pod },
+    { name: 'Birg das Schwebe-Bike', hint: () => 'Südwestlich der Kapsel ragt Metall aus den Dünen. E halten, um es freizuschaufeln.', done: () => (s().bike?.dug || 0) >= 5, at: () => ({ x: -240, z: 260 }) },
     ...PARTS.map(([part, poi, where]) => ({ name: `Antennenteil: ${{ antennenkern: 'Antennenkern', phasenplatte: 'Phasenplatte', verstaerker: 'Verstärker' }[part]}`, hint: () => poi === 's1' ? `Liegt ${where}. Der Boden dort ist nicht stabil – nimm etwas mit, das brennt.` : `Liegt ${where}. Besiege den Wächter und birg das Teil.`, done: () => s().parts.includes(part), at: () => spot(poi) })),
     { name: 'Errichte einen Solargenerator', hint: () => `Rucksack (I) → Außenposten. ${have(BUILDINGS.generator.cost)}`, done: () => built('generator') || s().contact },
     { name: 'Errichte die Kommunikationsanlage', hint: () => `Nah am Generator. ${have(BUILDINGS.antenne.cost)}`, done: () => built('antenne') || s().contact },

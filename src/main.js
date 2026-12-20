@@ -10,6 +10,7 @@ import * as cloud from './cloud.js';
 import { createStation } from './station.js';
 import { createBosses, partModel } from './bosses.js';
 import { createCave, STATION } from './cave.js';
+import { createBike } from './bike.js';
 import { Ecosystem, warm } from './creatures.js';
 import { PlayerBody } from './body.js';
 import { createPanel } from './panel.js';
@@ -79,6 +80,7 @@ function hurt(dmg, fx, fz) {
 let dead = null;
 function die() {
   if (dead) return;
+  G.bike.dismount();
   const s = save, cause = s.thirst <= 0 ? 'Verdurstet' : s.hunger <= 0 ? 'Verhungert' : s.temp < 34.5 ? 'Erfroren' : s.temp > 40 ? 'Hitzschlag' : 'Von Kreaturen überwältigt';
   dead = { t: 0, pit: p.pitch, roll: 0, rdy: false, side: Math.random() < 0.5 ? -1 : 1 };
   weapon.scene.visible = false; s.hp = 0; fireHeld = focusHeld = false; chargeT = 0; holding = null; sfx.hurt();
@@ -168,6 +170,9 @@ G.activities = createActivities(scene, G);
 G.quests = createQuests(G, { x: 0, z: -8 });
 G.bosses = createBosses(G);
 G.cave = createCave(G);
+G.sun = () => sky.sunDir.y;
+G.onRide = (on) => { pbody.g.visible = !on; weapon.scene.visible = !on; if (on) weapon.holstered = true; };
+G.bike = createBike(G);
 const holster = () => { if (!running) return; weapon.holstered = !weapon.holstered; chargeT = 0; toast(weapon.holstered ? 'Waffe weggepackt · schneller unterwegs' : 'Waffe gezogen'); };
 G.onContact = () => G.records.contact();
 G.interactions.push(() => (save.log && Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5) || G.base.near('werkbank', p.pos.x, p.pos.z, 3.5) ? { label: 'Werkbank benutzen', run: () => G.upgrades.open() } : null);
@@ -232,6 +237,7 @@ function baitCheck() {
   if (d < 11 && bait && running && p.ground) startCut();
 }
 function startCut() {
+  G.bike.dismount();
   const [bx, bz] = STATION.bait;
   cut = { t: 0, bx, bz, by: height(bx, bz), pit: 0, roll: 0, yawOff: 0, entered: false, line: -1, disc: new THREE.Mesh(new THREE.CircleGeometry(1, 32), crackM) };
   cut.disc.rotation.x = -Math.PI / 2; cut.disc.position.set(bx, cut.by + 0.05, bz); cut.disc.scale.setScalar(0.01); scene.add(cut.disc);
@@ -527,16 +533,19 @@ function updateAction(dt) {
 function movePlayer(dt) {
   let f = -stick.y, s = stick.x;
   if (intro || cut || dead) { f = s = 0; jumpQueued = false; }
+  const rd = G.bike.riding; if (rd) jumpQueued = false;
   if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) s += 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) s -= 1;
   const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
   const sprint = (keys.has('ShiftLeft') || (touch && l > 0.98)) && f > 0.5 && (!focusHeld || weapon.holstered);
-  const speed = (sprint ? 9.2 : focusHeld && !weapon.holstered ? 3 : 5.2) * (weapon.holstered ? 1.18 : 1) * (1 + relicBonus(save, 'speed') * 0.03) * cheatSpeed;
+  G.boosting = rd && sprint && save.bike.charge > 0.2;
+  const speed = rd ? G.bike.maxSpeed(G.boosting) * (f < -0.1 ? 0.35 : 1) : (sprint ? 9.2 : focusHeld && !weapon.holstered ? 3 : 5.2) * (weapon.holstered ? 1.18 : 1) * (1 + relicBonus(save, 'speed') * 0.03) * cheatSpeed;
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-  const tx = (-sin * f + cos * s) * speed, tz = (-cos * f - sin * s) * speed;
-  const k = 1 - Math.exp(-dt * (p.ground ? 10 : 1.5));
+  const sd = rd ? 0.3 : 1;
+  const tx = (-sin * f + cos * s * sd) * speed, tz = (-cos * f - sin * s * sd) * speed;
+  const k = 1 - Math.exp(-dt * (rd ? (f > 0.1 ? 1.15 : 0.6) : p.ground ? 10 : 1.5));
   p.vx = lerp(p.vx, tx, k); p.vz = lerp(p.vz, tz, k);
   let nx = p.pos.x + p.vx * dt, nz = p.pos.z + p.vz * dt;
   // Steilwände blockieren: entlang der Wand gleiten
@@ -551,8 +560,9 @@ function movePlayer(dt) {
     if (d < m && d > 1e-4) { nx = c.x + (dx / d) * m; nz = c.z + (dz / d) * m; }
   }
   const moved = Math.hypot(nx - p.pos.x, nz - p.pos.z);
-  p.pos.x = nx; p.pos.z = nz; save.dist += moved;
+  p.pos.x = nx; p.pos.z = nz; if (!rd) save.dist += moved;
   const g = height(nx, nz);
+  if (rd) { const ty = g + 0.4, hv = p.pos.y > ty ? lerp(p.pos.y, ty, 1 - Math.exp(-dt * 3.5)) : ty; p.pos.y = hv; p.ground = true; p.vy = 0; return 0; }
   if (jumpQueued && p.ground) { p.vy = 6.4; p.ground = false; }
   jumpQueued = false;
   if (p.ground) {
@@ -658,14 +668,14 @@ function frame(now) {
       chargeT = 0;
     }
     weapon.charge = chargeT; weapon.aiming = fireHeld || fireQueued || focusHeld;
-    if (intro || cut || dead) { fireQueued = false; fireHeld = false; focusHeld = false; chargeT = 0; }
+    if (intro || cut || dead || G.bike.riding) { fireQueued = false; fireHeld = false; focusHeld = false; chargeT = 0; }
     if (weapon.holstered && fireQueued) weapon.holstered = false;
     else if (!focusHeld && (fireQueued || fireHeld)) weapon.fire(camera, 0);
     fireQueued = false;
     const run = move > 7;
     eco.update(dt, p.pos, sky.sunDir.y < -0.03, fireQueued || weapon.cool > 0.1 ? 90 : run ? 34 : 0, G.storm);
     survive(dt, sunVal, move);
-    G.places.update(dt); G.bosses.update(dt); baitCheck();
+    G.places.update(dt); G.bosses.update(dt); baitCheck(); G.bike.update(dt);
     G.activities.update(dt);
     G.quests.update(dt);
     const cave = !!G.safeCave();
@@ -698,13 +708,15 @@ function frame(now) {
     if (t > IN_END) endIntro();
   }
   if (cut) eyeH = cutFrame(dt);
+  if (G.bike.riding) eyeH = G.bike.seat.y + Math.sin(performance.now() / 400) * 0.01;
   if (dead) eyeH = deathFrame(dt);
-  camera.position.set(p.pos.x, p.pos.y + eyeH + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 * S.bobAmt : 0), p.pos.z);
+  const seatZ = G.bike.riding ? G.bike.seat.z : 0;
+  camera.position.set(p.pos.x + Math.sin(p.yaw) * seatZ, p.pos.y + eyeH + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 * S.bobAmt : 0), p.pos.z + Math.cos(p.yaw) * seatZ);
   shakeT = Math.max(0, shakeT - dt);
   p.pitch = Math.max(p.pitch, -0.8);
   if (intro) { const t = intro.t, up = smooth(8.4, 12.6, t); camera.rotation.set(lerp(1.05 + Math.sin(t * 0.5) * 0.05, intro.pitch0, up), p.yaw + Math.sin(t * 0.4) * 0.12 * (1 - up), Math.sin(t * 0.7) * 0.1 * (1 - up)); } else if (cut) { camera.rotation.set(cut.pit, p.yaw + cut.yawOff, cut.roll); } else if (dead) { camera.rotation.set(dead.pit, p.yaw, dead.roll); } else camera.rotation.set(p.pitch + weapon.kick * 0.012 + (Math.random() - 0.5) * shakeT * 0.08 * S.shake, p.yaw + (Math.random() - 0.5) * shakeT * 0.08 * S.shake, 0);
   if (window.__cam) { camera.position.copy(window.__cam.p); camera.lookAt(window.__cam.t); }
-  const fov = S.fov - chargeT * 10 + (move > 7.5 ? 6 : 0);
+  const fov = S.fov - chargeT * 10 + (move > 7.5 ? 6 : 0) + (G.bike.riding ? Math.min(16, G.bike.speed * 0.45) : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 8)); camera.updateProjectionMatrix(); }
 
   pbody.update(dt, p, move, camera);

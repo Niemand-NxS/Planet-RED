@@ -37,7 +37,19 @@ function tone(type, f0, f1, vol, a, d) {
   o.frequency.exponentialRampToValueAtTime(f1, ctx.currentTime + a + d);
   env(o, vol, a, d);
 }
+let engO, engO2, engG, engF;
 export const sfx = {
+  engine(v, boost) {
+    if (!ctx) return;
+    if (!engO) {
+      engO = ctx.createOscillator(); engO.type = 'sawtooth'; engO2 = ctx.createOscillator(); engO2.type = 'triangle';
+      engF = ctx.createBiquadFilter(); engF.type = 'lowpass'; engF.frequency.value = 400; engG = ctx.createGain(); engG.gain.value = 0;
+      engO.connect(engF); engO2.connect(engF); engF.connect(engG).connect(master); engO.start(); engO2.start();
+    }
+    const t = ctx.currentTime;
+    engO.frequency.setTargetAtTime(48 + v * 90 + (boost ? 22 : 0), t, 0.08); engO2.frequency.setTargetAtTime(97 + v * 170, t, 0.08);
+    engF.frequency.setTargetAtTime(260 + v * 900 + (boost ? 500 : 0), t, 0.1); engG.gain.setTargetAtTime(v > 0.005 ? 0.05 + v * 0.1 : 0, t, 0.15);
+  },
   step(run) { if (ctx) burst(500 + Math.random() * 300, run ? 0.5 : 0.3, 0.14); },
   land() { if (ctx) burst(260, 0.9, 0.25); },
   shot(p) { if (!ctx) return; tone('sawtooth', 620 - p * 300, 70, 0.14 + p * 0.2, 0.004, 0.16 + p * 0.35); tone('sine', 190, 45, 0.3 + p * 0.4, 0.004, 0.2 + p * 0.4); burst(3200, 0.25 + p * 0.3, 0.09 + p * 0.15, 'highpass'); },

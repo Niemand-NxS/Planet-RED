@@ -66,6 +66,8 @@ button:hover{background:rgba(238,227,211,.1)}
 #death.on{opacity:1}#death h1{font-weight:300;font-size:clamp(20px,4.4vw,46px);letter-spacing:.2em;text-transform:uppercase;color:#d9b9a0;margin:0 0 2px .2em;max-width:96vw}
 #death .why{letter-spacing:.2em;text-transform:uppercase;font-size:13px;color:#a8472a}#death .st{display:grid;grid-template-columns:auto auto;gap:6px 26px;margin:22px 0 6px;font-size:13px;color:#cdbfae;text-align:left}#death .st b{font-weight:400;color:#8f8478;text-align:right}
 #death .go{margin-top:20px;letter-spacing:.24em;font-size:12px;text-transform:uppercase;color:#e6d0b8;border:1px solid rgba(201,143,99,.5);padding:11px 24px;opacity:0;transition:opacity .8s}#death.rdy .go{opacity:1;animation:pulse 2s infinite}@keyframes pulse{50%{opacity:.45}}
+#bikehud{position:fixed;left:50%;top:66px;white-space:nowrap;transform:translateX(-50%);display:none;gap:14px;align-items:center;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#cdbfae;background:rgba(14,10,8,.55);border:1px solid rgba(238,227,211,.18);padding:8px 16px}#bikehud.on{display:flex}
+#bikehud .bb{width:110px;height:5px;background:rgba(238,227,211,.15)}#bikehud .bb i{display:block;height:100%;background:#c98f63}#bikehud .bb i.low{background:#a8472a}#bikeV{min-width:64px;text-align:right;font-variant-numeric:tabular-nums;color:#eee3d3}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="fpsb" hidden></div>
@@ -82,6 +84,7 @@ button:hover{background:rgba(238,227,211,.1)}
 </div>
 <div id="stick"><i></i></div>
 <div id="fade"></div>
+<div id="bikehud"><span>Schwebe-Bike</span><span class="bb"><i id="bikeB"></i></span><span id="bikeV">0 km/h</span></div>
 <div id="death"><h1>Zusammengebrochen</h1><div class="why" id="dWhy"></div><div class="st" id="dSt"></div><div class="go">Enter · Tippen — wieder aufwachen</div></div>
 <div id="lids"><i></i><i></i></div><div id="sub"></div><div id="skip">Leertaste: überspringen</div>
 <div id="panel" hidden><header><h2 id="pTitle"></h2><span id="pNote"></span><button id="pClose">Schließen</button></header><div id="pBody"></div></div>
