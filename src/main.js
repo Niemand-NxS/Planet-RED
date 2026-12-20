@@ -608,7 +608,7 @@ function hud(dt) {
     m.e.style.left = 50 + diff / 1.3 + '%';
   }
   const goal = G.quests.target();
-  const marks = [...(goal ? [{ ...goal, goal: true }] : []), ...G.activities.marks(), ...G.places.marks()];
+  const marks = [...(goal ? [{ ...goal, goal: true }] : []), ...G.bike.marks(), ...G.activities.marks(), ...G.places.marks()];
   let nearest = '';
   marksEl.forEach((el, i) => {
     const m = marks[i];
@@ -618,7 +618,7 @@ function hud(dt) {
     el.style.display = Math.abs(diff) < 62 ? '' : 'none';
     el.style.left = 50 + diff / 1.3 + '%';
     el.classList.toggle('goal', !!m.goal);
-    el.textContent = m.goal ? '★' : m.foe ? '•' : m.part ? '✦' : m.done ? '◇' : '◆';
+    el.textContent = m.goal ? '★' : m.bike ? '◈' : m.foe ? '•' : m.part ? '✦' : m.done ? '◇' : '◆';
     el.classList.toggle('foe', !!m.foe);
     if (Math.abs(diff) < 6 && !nearest) nearest = `${m.name} · ${d} m`;
   });

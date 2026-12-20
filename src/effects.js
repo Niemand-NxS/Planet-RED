@@ -26,7 +26,7 @@ if(al<.01)discard;gl_FragColor=vec4(c*light,al);
   let next = 0;
   return {
     uni,
-    emit(p) { const k = next++ % n; list[k] = p; col.set(p.color, k * 3); geo.attributes.tint.needsUpdate = true; },
+    emit(p) { const k = next++ % n; list[k] = p; if (p.g > 0 && p.gy === undefined) p.gy = height(p.x, p.z) - 0.05; col.set(p.color, k * 3); geo.attributes.tint.needsUpdate = true; },
     update(dt) {
       for (let k = 0; k < n; k++) {
         const p = list[k];
@@ -36,8 +36,8 @@ if(al<.01)discard;gl_FragColor=vec4(c*light,al);
         const d = Math.exp(-p.drag * dt); p.vx *= d; p.vz *= d; p.vy *= d;
         p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
         const t = p.age / p.life;
-        if (t >= 1 || (p.g > 0 && p.vy < 0 && p.y < height(p.x, p.z))) { list[k] = null; dat[k * 2 + 1] = 0; continue; }
-        pos.set([p.x, p.y, p.z], k * 3);
+        if (t >= 1 || (p.g > 0 && p.vy < 0 && p.y < p.gy)) { list[k] = null; dat[k * 2 + 1] = 0; continue; }
+        pos[k * 3] = p.x; pos[k * 3 + 1] = p.y; pos[k * 3 + 2] = p.z;
         dat[k * 2] = p.size * (1 + p.grow * Math.sqrt(t));
         dat[k * 2 + 1] = p.alpha * (1 - t) * Math.min(1, p.age * 18);
       }
@@ -98,15 +98,18 @@ export function createEffects(scene, G) {
   });
   let nextMark = 0;
   const rnd = (a) => (Math.random() - 0.5) * a;
+  // Weit entfernte Einschläge brauchen kaum Partikel: 1 nahe, bis 0.1 bei 220 m+
+  const detail = (p) => { const d = Math.hypot(p.x - G.camera.position.x, p.z - G.camera.position.z); return d < 35 ? 1 : Math.max(0.1, 1 - (d - 35) / 185); };
+  const cnt = (n, lod) => Math.max(lod < 0.5 ? 3 : 6, Math.round(n * lod));
 
-  function scorch(x, z, r) {
-    const d = marks[nextMark++ % marks.length], p = d.m.geometry.attributes.position, base = d.m.geometry.userData.base ||= p.array.slice();
+  function scorch(x, z, r, flat) {
+    const d = marks[nextMark++ % marks.length], p = d.m.geometry.attributes.position, base = d.m.geometry.userData.base ||= p.array.slice(), h0 = height(x, z);
     for (let i = 0; i < p.count; i++) {
       const lx = base[i * 3] * r, lz = base[i * 3 + 2] * r;
-      p.setXYZ(i, lx, height(x + lx, z + lz) - height(x, z) + 0.04, lz);
+      p.setXYZ(i, lx, flat ? 0.04 : height(x + lx, z + lz) - h0 + 0.04, lz);
     }
     p.needsUpdate = true;
-    d.m.position.set(x, height(x, z), z); d.m.visible = true; d.life = 30;
+    d.m.position.set(x, h0, z); d.m.visible = true; d.life = 30;
   }
   const puff = (x, y, z, col, size, vy, life, alpha, spread) => dust.emit({ x: x + rnd(spread), y: y + rnd(spread * 0.3), z: z + rnd(spread), vx: rnd(spread * 2.4), vy, vz: rnd(spread * 2.4), g: 0, drag: 1.8, size, grow: 2.4, age: 0, life, alpha, color: col });
   const grain = (x, y, z, col, speed, up) => {
@@ -119,24 +122,24 @@ export function createEffects(scene, G) {
     // Einschlag in den Boden
     ground(p, power) {
       const y = height(p.x, p.z), c = color(p.x, p.z, y, 1, [0, 0, 0]).map((v) => Math.min(1, v * 1.15));
-      const s = 0.55 + power * 2.2;
-      for (let i = 0; i < 60 + power * 260; i++) grain(p.x + rnd(s * 0.5), y + 0.1, p.z + rnd(s * 0.5), c, 6 + power * 9, 6 + power * 9);
-      for (let i = 0; i < 9 + power * 22; i++) puff(p.x, y + 0.2, p.z, c, s * (0.6 + Math.random() * 0.6), 0.6 + Math.random() * (2.5 + power * 4), 1.1 + Math.random() * (1 + power * 1.5), 0.55, s);
+      const lod = detail(p), s = (0.55 + power * 2.2) * (1 + (1 - lod) * 0.9);
+      for (let i = 0, n = cnt(60 + power * 260, lod); i < n; i++) grain(p.x + rnd(s * 0.5), y + 0.1, p.z + rnd(s * 0.5), c, 6 + power * 9, 6 + power * 9);
+      for (let i = 0, n = cnt(9 + power * 22, lod); i < n; i++) puff(p.x, y + 0.2, p.z, c, s * (0.6 + Math.random() * 0.6), 0.6 + Math.random() * (2.5 + power * 4), 1.1 + Math.random() * (1 + power * 1.5), 0.55, s);
       // flacher Ring, der nach außen läuft
-      for (let i = 0; i < 14; i++) { const a = i * 0.449; dust.emit({ x: p.x, y: y + 0.25, z: p.z, vx: Math.cos(a) * (4 + power * 9), vy: 0.4, vz: Math.sin(a) * (4 + power * 9), g: 0, drag: 3, size: s * 0.6, grow: 2, age: 0, life: 0.9 + power, alpha: 0.45, color: c }); }
-      if (power > 0.4) for (let i = 0; i < 6 + power * 10; i++) chip(stone, { x: p.x, y: y + 0.2, z: p.z }, 0x9a7050, 0.07, 9);
-      scorch(p.x, p.z, 0.6 + power * 2);
+      if (lod > 0.3) for (let i = 0, n = lod > 0.6 ? 14 : 7; i < n; i++) { const a = i * (6.283 / (lod > 0.6 ? 14 : 7)); dust.emit({ x: p.x, y: y + 0.25, z: p.z, vx: Math.cos(a) * (4 + power * 9), vy: 0.4, vz: Math.sin(a) * (4 + power * 9), g: 0, drag: 3, size: s * 0.6, grow: 2, age: 0, life: 0.9 + power, alpha: 0.45, color: c }); }
+      if (power > 0.4 && lod > 0.4) for (let i = 0, n = cnt(6 + power * 10, lod); i < n; i++) chip(stone, { x: p.x, y: y + 0.2, z: p.z }, 0x9a7050, 0.07, 9);
+      if (lod > 0.15) scorch(p.x, p.z, 0.6 + power * 2, lod < 0.6);
     },
     // Treffer auf etwas Festes
     solid(p, hex, power, broken, type, size = 1) {
-      const c = new THREE.Color(hex).toArray(), pool = type === 'crystal' ? glass : stone;
-      for (let i = 0; i < 14; i++) grain(p.x, p.y, p.z, c, 7, 5);
-      for (let i = 0; i < 3 + power * 4; i++) puff(p.x, p.y, p.z, c, 0.45 + power, 0.7, 0.8, 0.45, 0.5);
-      for (let i = 0; i < 4 + power * 8; i++) chip(pool, p, hex, 0.05 + power * 0.05, 7, type === 'crystal' ? 2.2 : 1);
+      const c = new THREE.Color(hex).toArray(), pool = type === 'crystal' ? glass : stone, lod = detail(p);
+      for (let i = 0, n = cnt(14, lod); i < n; i++) grain(p.x, p.y, p.z, c, 7, 5);
+      for (let i = 0, n = cnt(3 + power * 4, lod); i < n; i++) puff(p.x, p.y, p.z, c, (0.45 + power) * (1 + (1 - lod) * 0.9), 0.7, 0.8, 0.45, 0.5);
+      if (lod > 0.3) for (let i = 0, n = cnt(4 + power * 8, lod); i < n; i++) chip(pool, p, hex, 0.05 + power * 0.05, 7, type === 'crystal' ? 2.2 : 1);
       if (!broken) return;
-      const n = Math.min(70, 14 + size * 16);
+      const n = Math.max(6, Math.round(Math.min(70, 14 + size * 16) * Math.max(0.25, lod)));
       for (let i = 0; i < n; i++) chip(pool, { x: broken.x + rnd(size), y: broken.y + Math.random() * broken.h, z: broken.z + rnd(size) }, hex, 0.07 + size * 0.09, 5 + size * 2, type === 'crystal' ? 2.6 : type === 'trunk' ? 2 : 1);
-      for (let i = 0; i < 6 + size * 4; i++) puff(broken.x, broken.y + Math.random() * broken.h * 0.6, broken.z, c, 0.7 + size * 0.6, 0.5, 1.6, 0.4, size);
+      for (let i = 0, nn = cnt(6 + size * 4, lod); i < nn; i++) puff(broken.x, broken.y + Math.random() * broken.h * 0.6, broken.z, c, 0.7 + size * 0.6, 0.5, 1.6, 0.4, size);
     },
     update(dt, sky) {
       dust.uni.light.value = grains.uni.light.value = 0.18 + sky.day * 0.95;
