@@ -212,6 +212,7 @@ G.set = S;
 
 // ---------- Eingabe ----------
 const keys = new Set(), look = { x: 0, y: 0 }, stick = { x: 0, y: 0 };
+let cheatSpeed = 1;
 let running = false, fireHeld = false, focusHeld = false, fireQueued = false, jumpQueued = false;
 function turn(dx, dy, s) {
   if (intro || cut || dead) return;
@@ -532,7 +533,7 @@ function movePlayer(dt) {
   if (keys.has('KeyA') || keys.has('ArrowLeft')) s -= 1;
   const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
   const sprint = (keys.has('ShiftLeft') || (touch && l > 0.98)) && f > 0.5 && (!focusHeld || weapon.holstered);
-  const speed = (sprint ? 9.2 : focusHeld && !weapon.holstered ? 3 : 5.2) * (weapon.holstered ? 1.18 : 1) * (1 + relicBonus(save, 'speed') * 0.03);
+  const speed = (sprint ? 9.2 : focusHeld && !weapon.holstered ? 3 : 5.2) * (weapon.holstered ? 1.18 : 1) * (1 + relicBonus(save, 'speed') * 0.03) * cheatSpeed;
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   const tx = (-sin * f + cos * s) * speed, tz = (-cos * f - sin * s) * speed;
   const k = 1 - Math.exp(-dt * (p.ground ? 10 : 1.5));
@@ -728,6 +729,28 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 menuInfo();
+
+// ---------- Admin-Cheats (nur sichtbar für HUB-Admins) ----------
+try {
+  if (window.NXS_NET && window.NXS_NET.addCheat) {
+    const F = { god: false, nrg: false, need: false };
+    setInterval(() => {
+      try {
+        if (F.god && !dead) save.hp = 100;
+        if (F.nrg) { weapon.energy = weapon.max; weapon.heat = 0; }
+        if (F.need) { save.hunger = 100; save.thirst = 100; save.temp = 37; }
+      } catch (e) { /* egal */ }
+    }, 30);
+    const add = (c) => window.NXS_NET.addCheat(Object.assign({ group: 'Dieses Spiel' }, c));
+    add({ name: 'Unverwundbar', type: 'toggle', run: (v) => { F.god = !!v; } });
+    add({ name: 'Unendlich Waffenenergie', type: 'toggle', run: (v) => { F.nrg = !!v; } });
+    add({ name: 'Hunger, Durst, Temperatur halten', type: 'toggle', run: (v) => { F.need = !!v; } });
+    add({ name: 'Heilen und stärken', type: 'button', run: () => { if (dead) return; save.hp = 100; save.hunger = 100; save.thirst = 100; save.temp = 37; } });
+    add({ name: '+5 Rohstoffe (alle)', type: 'button', run: () => { for (const k of ['gewebe', 'fluessigkeit', 'panzer', 'kristall', 'druese', 'schrott', 'schaltkreis']) save.inv[k] = (save.inv[k] || 0) + 5; save.inv.medkit = (save.inv.medkit || 0) + 2; persist(); } });
+    add({ name: 'Zur Absturzkapsel teleportieren', type: 'button', run: () => { if (dead) return; p.pos.set(0, height(0, 6), 6); p.vx = p.vz = p.vy = 0; } });
+    add({ name: 'Geschwindigkeit', type: 'number', min: 1, max: 5, step: 0.5, get: () => cheatSpeed, run: (v) => { cheatSpeed = +v || 1; } });
+  }
+} catch (e) { /* Cheats optional */ }
 
 window.__pr = { G, eco, p, camera, pbody, get save() { return save; }, world, weapon, renderer, start, get fps() { return fps; }, get sun() { return sunVal; },
   tp(x, z, yaw = 0, time) { p.pos.set(x, height(x, z), z); p.yaw = yaw; if (time !== undefined) save.time = time; } };
