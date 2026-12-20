@@ -26,7 +26,7 @@ export class PlayerBody {
     T.add(mesh(SPH, PANTS, 0, 0.98, pz, 0.2, 0.14, 0.14));
     T.add(mesh(new THREE.CylinderGeometry(0.155, 0.15, 0.06, 24), LEATHER, 0, 1.06, pz - 0.005, 1, 1, 0.8));
     T.add(mesh(new THREE.BoxGeometry(0.05, 0.04, 0.02), ORANGE, 0, 1.06, pz + 0.105));
-    const U = this.upper = new THREE.Group(); T.add(U); T.visible = false; // Oberkörper im Ego-Blick ausgeblendet (kein Clipping, keine Noppen)
+    const U = this.upper = new THREE.Group(); T.add(U); // Oberkörper im Ego-Blick unsichtbar (kein Clipping), wirft aber Schatten (siehe ghost)
     const belly = new THREE.CylinderGeometry(0.2, 0.18, 0.3, 24).translate(0, 0.15, 0);
     const bel = mesh(belly, JACKET, 0, 1.08, (pz + tz) / 2, 1, 1, 0.78); bel.rotation.x = -0.12; U.add(bel);
     U.add(mesh(SPH, JACKET, 0, 1.34, tz, 0.235, 0.19, 0.14));
@@ -34,6 +34,15 @@ export class PlayerBody {
     for (const d of [-1, 1]) { U.add(mesh(SPH, JACKET, d * 0.25, 1.44, tz, 0.09, 0.09, 0.09)); U.add(mesh(SPH, PANTS, d * 0.11, 1.18, pz + 0.105, 0.05, 0.045, 0.03)); }
     U.add(mesh(cyl(0.05, 0.055, 0.1), SKIN, 0, 1.58, tz - 0.01));
     U.add(mesh(new THREE.TorusGeometry(0.06, 0.016, 8, 20), ORANGE, 0, 1.49, tz - 0.01).rotateX(Math.PI / 2));
+    // Arme, Kopf und Helm: nur für den Schatten
+    for (const d of [-1, 1]) {
+      const arm = new THREE.Group(); arm.position.set(d * 0.27, 1.44, tz); arm.rotation.x = -0.35 - (d > 0 ? 0.5 : 0); arm.rotation.z = d * 0.08;
+      arm.add(mesh(cyl(0.062, 0.05, 0.3), JACKET), mesh(SPH, JACKET, 0, -0.3, 0, 0.052, 0.052, 0.052));
+      const fa = new THREE.Group(); fa.position.y = -0.3; fa.rotation.x = -0.5; fa.add(mesh(cyl(0.05, 0.042, 0.27), JACKET), mesh(SPH, SKIN, 0, -0.29, 0, 0.05, 0.05, 0.055)); arm.add(fa); U.add(arm);
+    }
+    U.add(mesh(SPH, SKIN, 0, 1.72, tz - 0.01, 0.105, 0.125, 0.115));
+    U.add(mesh(SPH, JACKET, 0, 1.74, tz - 0.01, 0.125, 0.14, 0.135));
+    T.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.colorWrite = false; o.material.depthWrite = false; } });
     this.mk = () => {
       const th = new THREE.Group(); th.add(mesh(cyl(0.108, 0.075, 0.43), PANTS), mesh(SPH, PANTS, 0, -0.43, 0, 0.076, 0.076, 0.076));
       const sh = new THREE.Group(); sh.add(mesh(cyl(0.075, 0.056, 0.3), PANTS), mesh(SPH, LEATHER, 0, -0.03, 0.05, 0.08, 0.085, 0.06), mesh(cyl(0.06, 0.066, 0.14), BOOT, 0, -0.29, 0), mesh(SPH, BOOT, 0, -0.43, 0, 0.066, 0.066, 0.066));

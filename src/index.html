@@ -68,10 +68,24 @@ button:hover{background:rgba(238,227,211,.1)}
 #death .go{margin-top:20px;letter-spacing:.24em;font-size:12px;text-transform:uppercase;color:#e6d0b8;border:1px solid rgba(201,143,99,.5);padding:11px 24px;opacity:0;transition:opacity .8s}#death.rdy .go{opacity:1;animation:pulse 2s infinite}@keyframes pulse{50%{opacity:.45}}
 #bikehud{position:fixed;left:50%;top:66px;white-space:nowrap;transform:translateX(-50%);display:none;gap:14px;align-items:center;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#cdbfae;background:rgba(14,10,8,.55);border:1px solid rgba(238,227,211,.18);padding:8px 16px}#bikehud.on{display:flex}
 #bikehud .bb{width:110px;height:5px;background:rgba(238,227,211,.15)}#bikehud .bb i{display:block;height:100%;background:#c98f63}#bikehud .bb i.low{background:#a8472a}#bikeV{min-width:64px;text-align:right;font-variant-numeric:tabular-nums;color:#eee3d3}
+
+/* Helm-Visier: Glasrand, leichte Wölbung, HUD wie von innen aufs Glas projiziert (Größe bleibt, Sicht frei) */
+#visor{position:absolute;inset:0;pointer-events:none;z-index:0;background:
+ radial-gradient(ellipse 96% 92% at 50% 50%,transparent 74%,rgba(12,8,5,.16) 90%,rgba(12,8,5,.42) 100%),
+ linear-gradient(112deg,rgba(255,244,226,.05) 0%,transparent 16%,transparent 58%,rgba(255,244,226,.028) 70%,transparent 78%)}
+#visor::before{content:'';position:absolute;inset:1.5vh 1.2vw;border-radius:9vh / 11vh;border:1px solid rgba(238,227,211,.13);box-shadow:inset 0 0 26px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.22)}
+#visor::after{content:'';position:absolute;left:0;right:0;bottom:0;height:9vh;background:linear-gradient(to top,rgba(10,7,5,.38),transparent)}
+body.novisor #visor{display:none}
+body:not(.novisor):not(.touch) #gun{transform:perspective(760px) rotateY(10deg);transform-origin:0 70%}
+body:not(.novisor):not(.touch) #quest{transform:perspective(760px) rotateY(-10deg);transform-origin:100% 0}
+body:not(.novisor):not(.touch) #comp{transform:translateX(-50%) perspective(760px) rotateX(9deg);transform-origin:50% 0}
+#gun,#quest,#comp{translate:var(--hx,0px) var(--hy,0px);will-change:translate}
+#comp,#gun,#quest{text-shadow:0 0 6px rgba(0,0,0,.55)}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="fpsb" hidden></div>
 <div id="hud" hidden>
+  <div id="visor"></div>
   <div id="cross"></div>
   <div id="comp"><div id="strip"></div><div id="info"><span id="clock"></span><span id="dist"></span></div><div id="target"></div><div id="signal"></div></div>
   <div id="gun">VITAL<div class="bar v"><i id="hp"></i></div>NAHRUNG<div class="bar h2"><i id="hunger"></i></div>WASSER<div class="bar w"><i id="thirst"></i></div><div id="temp"></div><div id="solar" class="dim">SOLARKERN · <span id="mode">Puls</span><div class="bar"><i id="energy"></i></div><div class="bar h"><i id="heat"></i></div><span id="state"></span></div></div>

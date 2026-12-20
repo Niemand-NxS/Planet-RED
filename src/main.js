@@ -11,6 +11,7 @@ import { createStation } from './station.js';
 import { createBosses, partModel } from './bosses.js';
 import { createCave, STATION } from './cave.js';
 import { createBike } from './bike.js';
+import { createPrints } from './prints.js';
 import { Ecosystem, warm } from './creatures.js';
 import { PlayerBody } from './body.js';
 import { createPanel } from './panel.js';
@@ -46,7 +47,7 @@ world.near = (x, z) => baseNear(x, z).concat(site.colliders, G.base?.colliders()
 // ---------- Speichern ----------
 const SLOTKEY = (n) => 'planet-red-save-' + n;   // Slot 1 = alter Spielstand
 let slot = (() => { try { return Math.min(cloud.SLOTS, Math.max(1, +localStorage.getItem('planet-red-slot') || 1)); } catch { return 1; } })();
-const SDEF = { fov: 74, sens: 1, inv: false, vol: 0.7, bobAmt: 1, fps: false, expo: 1, shake: 1, cross: true, dmg: 1, need: 1, res: 1 };
+const SDEF = { fov: 74, sens: 1, inv: false, vol: 0.7, bobAmt: 1, fps: false, expo: 1, visor: true, shake: 1, cross: true, dmg: 1, need: 1, res: 1 };
 const S = (() => { try { return { ...SDEF, ...JSON.parse(localStorage.getItem('planet-red-settings')) }; } catch { return { ...SDEF }; } })();
 if (S.bob === false) S.bobAmt = 0; delete S.bob;
 const saveSettings = () => { try { localStorage.setItem('planet-red-settings', JSON.stringify(S)); } catch {} };
@@ -77,7 +78,7 @@ function hurt(dmg, fx, fz) {
   if (fx !== undefined) { const d = Math.hypot(p.pos.x - fx, p.pos.z - fz) || 1; p.vx += ((p.pos.x - fx) / d) * 6; p.vz += ((p.pos.z - fz) / d) * 6; }
   if (save.hp <= 0) die();
 }
-let dead = null;
+let dead = null, hudYaw = 0, hudPitch = 0, hudX = 0, hudY = 0, hudSX = 0, hudSY = 0;
 function die() {
   if (dead) return;
   G.bike.dismount();
@@ -173,6 +174,7 @@ G.cave = createCave(G);
 G.sun = () => sky.sunDir.y;
 G.onRide = (on) => { pbody.g.visible = !on; weapon.scene.visible = !on; if (on) weapon.holstered = true; };
 G.bike = createBike(G);
+G.prints = createPrints(scene, G);
 const holster = () => { if (!running) return; weapon.holstered = !weapon.holstered; chargeT = 0; toast(weapon.holstered ? 'Waffe weggepackt · schneller unterwegs' : 'Waffe gezogen'); };
 G.onContact = () => G.records.contact();
 G.interactions.push(() => (save.log && Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5) || G.base.near('werkbank', p.pos.x, p.pos.z, 3.5) ? { label: 'Werkbank benutzen', run: () => G.upgrades.open() } : null);
@@ -212,7 +214,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 setQuality(quality);
-const applySet = () => { renderer.toneMappingExposure = S.expo; $('cross').style.display = S.cross ? '' : 'none'; setVolume(S.vol); $('fpsb').hidden = !S.fps; };
+const applySet = () => { renderer.toneMappingExposure = S.expo; $('cross').style.display = S.cross ? '' : 'none'; setVolume(S.vol); $('fpsb').hidden = !S.fps; document.body.classList.toggle('novisor', !S.visor); };
 G.set = S;
 
 // ---------- Eingabe ----------
@@ -406,6 +408,7 @@ function settingsPanel() {
       { name: 'Sichtfeld', info: 'Größerer Wert zeigt mehr von der Umgebung.', slider: sl('fov', 55, 110, 1, (v) => v + '°') },
       { name: 'Helligkeit', info: 'Gesamthelligkeit der Welt.', slider: sl('expo', 0.6, 1.6, 0.05, pct, applySet) },
       { name: 'Fadenkreuz', info: 'Der Punkt in der Bildmitte.', action: S.cross ? 'An' : 'Aus', run: () => { S.cross = !S.cross; applySet(); saveSettings(); } },
+      { name: 'Helm-Visier', info: 'Glasrand und leicht gewölbte Anzeige wie in einem Helm. Aus = flaches HUD.', action: S.visor ? 'An' : 'Aus', run: () => { S.visor = !S.visor; applySet(); saveSettings(); } },
       { name: 'FPS-Anzeige', info: 'Zeigt die Bildrate oben links.', action: S.fps ? 'An' : 'Aus', run: () => { S.fps = !S.fps; applySet(); saveSettings(); } },
     ] },
     { head: 'Steuerung & Gefühl', rows: [
@@ -719,7 +722,12 @@ function frame(now) {
   const fov = S.fov - chargeT * 10 + (move > 7.5 ? 6 : 0) + (G.bike.riding ? Math.min(16, G.bike.speed * 0.45) : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 8)); camera.updateProjectionMatrix(); }
 
+  { const dy = Math.atan2(Math.sin(p.yaw - hudYaw), Math.cos(p.yaw - hudYaw)), dp = p.pitch - hudPitch; hudYaw = p.yaw; hudPitch = p.pitch;
+    const k = 1 - Math.exp(-dt * 7), tx = clamp(dy / Math.max(dt, 0.008) * 2.2, -9, 9), ty = clamp(dp / Math.max(dt, 0.008) * 2.2, -6, 6);
+    hudX = lerp(hudX, S.visor ? tx : 0, k); hudY = lerp(hudY, S.visor ? ty : 0, k);
+    if (Math.abs(hudX - hudSX) + Math.abs(hudY - hudSY) > 0.25) { hudSX = hudX; hudSY = hudY; const hs = $('hud').style; hs.setProperty('--hx', hudX.toFixed(1) + 'px'); hs.setProperty('--hy', hudY.toFixed(1) + 'px'); } }
   pbody.update(dt, p, move, camera);
+  G.prints.update(dt, p, move, sky.day);
   world.update(p.pos.x, p.pos.z, world.chunks.size < 40 ? 24 : G.bike.riding ? 10 : 6);
   sky.update(save.time, camera.position, elapsed, running ? dt : 0, (12 / world.radius) * G.weather.fog);
   G.cave.update(dt, camera); G.cave.apply(sky);

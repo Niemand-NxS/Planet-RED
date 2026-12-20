@@ -441,7 +441,7 @@ export class Rig {
         const st = L.step; st.t += dt / st.dur;
         const u = Math.min(st.t, 1), k = u * u * (3 - 2 * u);
         L.fx = lerp(st.x0, st.x1, k); L.fz = lerp(st.z0, st.z1, k); L.lift = Math.sin(Math.PI * u) * d.liftH;
-        if (st.t >= 1) { L.step = null; L.lift = 0; if (s >= 1.8 && dist2(c, this.G) < 120) this.G?.dust?.(L.fx, height(L.fx, L.fz) + 0.2, L.fz, 2, 1.2); }
+        if (st.t >= 1) { L.step = null; L.lift = 0; if (s >= 1.8 && dist2(c, this.G) < 120) this.G?.dust?.(L.fx, height(L.fx, L.fz) + 0.2, L.fz, 2, 1.2); if (s >= 1 && dist2(c, this.G) < 110) this.G?.prints?.claw(L.fx, L.fz, c.yaw + Math.PI, Math.min(s, 3)); }
       }
     }
     // --- Körperlage aus den Füßen ---
