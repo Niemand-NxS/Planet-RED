@@ -64,9 +64,11 @@ function buildModel() {
   for (const sx of [-1, 1]) { const gr = add(new THREE.CylinderGeometry(0.02, 0.02, 0.15, 10), rubber, sx * 0.33, 0.99, -0.5); gr.rotation.z = Math.PI / 2; grips.push(gr); add(new THREE.BoxGeometry(0.012, 0.012, 0.1), dark, sx * 0.3, 0.97, -0.56); }
   const gauge = add(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 18), dark, 0, 1.02, -0.56); gauge.rotation.x = -1.1;
   const gl = add(new THREE.CircleGeometry(0.04, 18), new THREE.MeshBasicMaterial({ color: 0xffa24a, transparent: true, opacity: 0.55 }), 0, 1.0, -0.54); gl.rotation.x = -1.1 - Math.PI / 2 + Math.PI; gl.position.set(0, 1.025, -0.545); gl.rotation.set(-1.1 + Math.PI / 2 * 0 - Math.PI / 2 + Math.PI, 0, 0); gl.visible = false;
-  const glass = add(new THREE.CylinderGeometry(0.42, 0.42, 0.24, 20, 1, true, Math.PI * 0.7, Math.PI * 0.6), new THREE.MeshStandardMaterial({ color: 0x4a3420, transparent: true, opacity: 0.38, roughness: 0.1, metalness: 0.2, side: THREE.DoubleSide }), 0, 1.0, -0.2);
-  glass.rotation.y = Math.PI; glass.scale.set(1, 1, 1); glass.position.set(0, 1.0, -0.2 - 0.0);
-  glass.rotation.x = -0.3;
+  // Windschutz: schräg nach hinten geneigt, vor dem Lenker auf der Nase, mit Rahmen
+  const ws = new THREE.Group(); ws.position.set(0, 0.91, -0.64); ws.rotation.x = 0.58; body.add(ws);
+  add(new THREE.PlaneGeometry(0.46, 0.3), new THREE.MeshStandardMaterial({ color: 0x4a3420, transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0, ws);
+  add(new THREE.BoxGeometry(0.48, 0.02, 0.02), dark, 0, -0.15, 0, ws); add(new THREE.BoxGeometry(0.48, 0.015, 0.015), dark, 0, 0.15, 0, ws);
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.015, 0.3, 0.015), dark, sx * 0.235, 0, 0, ws);
   // Hände auf den Griffen (Handschuh + Ärmel), nur in der Ich-Ansicht relevant
   const glove = new THREE.MeshStandardMaterial({ color: 0x2c2520, roughness: 0.85 }), sleeve = new THREE.MeshStandardMaterial({ color: 0x554e44, roughness: 0.95 }), cuff = new THREE.MeshStandardMaterial({ color: 0x8c4426, roughness: 0.7 });
   const hands = new THREE.Group(); body.add(hands); hands.visible = false;
@@ -94,13 +96,9 @@ function buildModel() {
   const ant = add(new THREE.CylinderGeometry(0.004, 0.007, 0.7, 6), dark, 0.2, 1.1, 0.92); ant.rotation.z = -0.1; ant.rotation.x = 0.15;
   // Kleine Details: Tankdeckel, Kabelbündel
   add(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 14), dark, 0.0, 0.8, -0.05);
-  // Markierungsfahne: hoher Mast mit orangefarbenem Tuch, nur am geparkten Bike
-  const flag = new THREE.Group(); flag.position.set(0.22, 0.8, 0.92); body.add(flag);
-  add(new THREE.CylinderGeometry(0.012, 0.016, 4.2, 6), dark, 0, 2.1, 0, flag);
-  const cl = add(new THREE.PlaneGeometry(0.9, 0.55, 6, 1), new THREE.MeshStandardMaterial({ color: 0xd9692a, roughness: 0.9, side: THREE.DoubleSide }), 0.45, 3.85, 0, flag);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.scale.set(0.6, 1.1, 1); g.add(shadow);
   g.traverse((o) => { o.castShadow = false; });
-  return { g, body, fan, pads, hands, shadow, flag, cloth: cl };
+  return { g, body, fan, pads, hands, shadow };
 }
 
 export function createBike(G) {
@@ -144,7 +142,7 @@ export function createBike(G) {
     m.body.rotation.set(-0.24 * bury, 0, 0.3 * bury);
     m.shadow.visible = a > 0.95; m.shadow.position.y = 0.03 - (m.g.position.y - g);
     for (const f of m.pads) f.material.opacity = 0;
-    m.hands.visible = false; m.flag.visible = true;
+    m.hands.visible = false;
     if (st.mound) {
       st.mound.position.set(b.x, g - 0.1, b.z); st.mound.rotation.y = b.yaw;
       st.mound.scale.set(lerp(1.75, 2.4, a), lerp(0.58, 0.05, a), lerp(1.35, 1.9, a));
@@ -188,7 +186,6 @@ export function createBike(G) {
       if (!st.riding) { if (day) b.charge = Math.min(100, b.charge + dt * 1.3); layout(dt); }
       if (!st.model) return;
       const m = st.model, bd = m.body;
-      if (m.flag.visible) { const cp = m.cloth.geometry.attributes.position; for (let i = 0; i < cp.count; i++) cp.setZ(i, Math.sin(st.t * 4 + cp.getX(i) * 6) * 0.07 * (cp.getX(i) + 0.45)); cp.needsUpdate = true; }
       if (st.riding) {
         const sp = Math.hypot(p.vx, p.vz); st.speed = sp;
         const boost = G.boosting;
@@ -202,7 +199,7 @@ export function createBike(G) {
         m.shadow.visible = true; m.shadow.position.y = g - p.pos.y + 0.03;
         const lvl = clamp(sp / 44), on = b.charge > 0.2 ? 1 : 0.1;
         for (const f of m.pads) f.material.opacity = (0.35 + lvl * 0.55 + (boost ? 0.2 : 0)) * on * (0.85 + Math.random() * 0.15);
-        m.hands.visible = true; m.flag.visible = false; m.fan.rotation.z += dt * (10 + sp * 2.2) * on;
+        m.hands.visible = true; m.fan.rotation.z += dt * (10 + sp * 2.2) * on;
         if ((st.sndT = (st.sndT || 0) - dt) < 0) { st.sndT = 0.12; sfx.engine(lvl * on + 0.12 * on, boost); }
         b.x = p.pos.x; b.z = p.pos.z; b.yaw = yaw;
         // Staub unter den Düsen
