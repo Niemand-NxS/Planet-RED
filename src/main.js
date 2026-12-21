@@ -827,7 +827,7 @@ function frame(now) {
     $('lids').children[0].style.height = $('lids').children[1].style.height = (50 * (1 - eyeOpen(t))) + '%';
     $('c').style.filter = `blur(${(9 * (1 - smooth(2.5, 9, t))).toFixed(1)}px) brightness(${(0.65 + 0.35 * smooth(1, 9, t)).toFixed(2)})`;
     const li = IN_LINES.reduce((r, l, i) => (t >= l[0] ? i : r), -1);
-    weapon.introW = smooth(6.4, 7.4, t) * (1 - smooth(10.6, 12.4, t));
+    weapon.introW = smooth(6.4, 7.4, t) * (1 - smooth(10.6, 12.4, t)); weapon.introEye = eyeH; weapon.introT = t;
     if (li !== intro.line) { intro.line = li; $('sub').textContent = li >= 0 ? IN_LINES[li][1] : ''; $('sub').style.opacity = li >= 0 ? 1 : 0; }
     if (t > IN_END - 1.2) $('sub').style.opacity = 0;
     if (t > IN_END) endIntro();

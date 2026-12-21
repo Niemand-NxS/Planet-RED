@@ -122,15 +122,15 @@ export function buildHands(gun) {
 }
 
 // Entspannte Hände ohne Waffe: lockere Finger, Handgelenk am Ursprung, Finger zeigen nach -z
-function relaxedHand(d) {
+function relaxedHand(d, flat = false) {
   const P = [], W = [0, 0, 0];
   const lens = [[0.042, 0.026, 0.021], [0.046, 0.029, 0.022], [0.043, 0.027, 0.021], [0.034, 0.021, 0.018]];
   for (let i = 0; i < 4; i++) {
-    const base = 0.55 + i * 0.05, K = [d * (-0.03 + i * 0.02), -0.004 * i, -0.082], pts = [K];
+    const base = flat ? 0.1 + i * 0.015 : 0.55 + i * 0.05, K = [d * (-0.03 + i * 0.02), -0.004 * i, -0.082], pts = [K];
     let cur = K, th = base;
     for (let k = 0; k < 3; k++) {
       cur = [cur[0] + d * (i - 1.5) * 0.001, cur[1] - Math.sin(th) * lens[i][k], cur[2] - Math.cos(th) * lens[i][k]];
-      pts.push(cur); th += k ? 0.45 : 0.5;
+      pts.push(cur); th += flat ? 0.14 : k ? 0.45 : 0.5;
     }
     const s = i === 3 ? 0.88 : 1;
     chain(P, pts, 0.0112 * s, 0.0084 * s, PALM, PAD);
@@ -148,9 +148,10 @@ export function buildRelaxed() {
   const root = new THREE.Group(), hands = [];
   for (const d of [1, -1]) {
     const h = new THREE.Group(), inner = new THREE.Group();
-    inner.add(new THREE.Mesh(surface(relaxedHand(d)), glove));
+    const mesh = new THREE.Mesh(surface(relaxedHand(d)), glove), flat = new THREE.Mesh(surface(relaxedHand(d, true)), glove); flat.visible = false;
+    inner.add(mesh, flat);
     sleeve(inner, [0, 0.004, 0.045], [0, 0.004, 0.45], fabric, cuff);
-    h.add(inner); h.userData = { d, inner }; root.add(h); hands.push(h);
+    h.add(inner); h.userData = { d, inner, mesh, flat }; root.add(h); hands.push(h);
   }
   root.userData.hands = hands;
   return root;

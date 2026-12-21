@@ -147,7 +147,14 @@ export class Weapon {
         h.visible = !(d < 0 && this.torchShow > 0.3);
         h.rotation.set(0.5 - ph * 0.22 * (1 + run) + (1 - a) * 0.5, -d * 0.1 + this.sway.x, 0);
         h.userData.inner.rotation.z = -d * 1.1;
-        if (iw > 0) { h.position.z -= 0.08 + Math.sin(t * 2.6 + d * 2) * 0.012 * iw; h.position.x += d * 0.04; h.rotation.x += 0.35 + Math.sin(t * 2.6 + d * 2) * 0.05; }
+        h.userData.mesh.visible = !(iw > 0.02); h.userData.flat.visible = iw > 0.02;
+        if (iw > 0) {   // Hände bleiben flach auf dem Boden, während die Kamera sich hebt
+          const th = cam.rotation.x, e = this.introEye || 0.6, f = 0.5 - 0.14 * smooth(7.4, 9.4, this.introT || 0), c = Math.cos(th), s = Math.sin(th);
+          const shake = Math.sin(t * 9 + d) * 0.004 * smooth(7.4, 8.2, this.introT || 0) * (1 - smooth(9.4, 10.4, this.introT || 0));
+          h.position.set(d * 0.19 + shake, -f * s - e * c - (1 - iw) * 0.35, -(f * c - e * s));
+          h.rotation.set(-th + 0.12, -d * 0.12, 0);
+          h.userData.inner.rotation.z = -d * 0.06;
+        }
       });
     }
     this.gun.position.set(
