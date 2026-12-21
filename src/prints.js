@@ -18,7 +18,9 @@ const claw = (x) => {            // drei Krallenzehen und Ballen
 };
 
 function pool(scene, n, texture, life) {
-  const mat = new THREE.MeshBasicMaterial({ map: texture, blending: THREE.MultiplyBlending, transparent: true, premultipliedAlpha: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, fog: false });
+  const mat = new THREE.MeshBasicMaterial({ map: texture, blending: THREE.MultiplyBlending, transparent: true, premultipliedAlpha: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, fog: false, toneMapped: false });
+  // Instanzfarbe = Stärke: nur die Sohle wird abgedunkelt, der Rest bleibt weiß (kein graues Rechteck)
+  mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = mix(vec3(1.0), diffuseColor.rgb, clamp((1.0 - vColor.r) / 0.7, 0.0, 1.0));'); };
   const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const im = new THREE.InstancedMesh(geo, mat, n); im.frustumCulled = false; im.renderOrder = 2;
   const age = new Float32Array(n).fill(1e9), m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), nn = new THREE.Vector3(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), col = new THREE.Color();
@@ -67,7 +69,7 @@ export function createPrints(scene, G) {
       if (acc >= stride && move > 0.8) {
         acc = 0; side = -side;
         const hd = p.yaw, px = Math.cos(hd) * 0.12 * side, pz = -Math.sin(hd) * 0.12 * side;
-        feet.add(p.pos.x + px, p.pos.z + pz, hd + Math.PI, 0.19, 0.3, move > 7 ? 0.45 : 0.38);
+        feet.add(p.pos.x + px, p.pos.z + pz, hd, 0.19, 0.3, move > 7 ? 0.45 : 0.38);
       }
     },
   };

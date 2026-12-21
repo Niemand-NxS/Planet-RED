@@ -705,11 +705,11 @@ function frame(now) {
   let eyeH = 1.7;
   if (intro) {
     const t = (intro.t += dt), up = smooth(8.4, 12.6, t);
-    eyeH = lerp(0.28, 1.7, up);
+    eyeH = 0.28 + 0.32 * smooth(5.6, 7.4, t) + 0.4 * smooth(7.4, 9.4, t) + 0.7 * smooth(9.4, 12.6, t);
     $('lids').children[0].style.height = $('lids').children[1].style.height = (50 * (1 - eyeOpen(t))) + '%';
     $('c').style.filter = `blur(${(9 * (1 - smooth(2.5, 9, t))).toFixed(1)}px) brightness(${(0.65 + 0.35 * smooth(1, 9, t)).toFixed(2)})`;
     const li = IN_LINES.reduce((r, l, i) => (t >= l[0] ? i : r), -1);
-    weapon.introW = smooth(8.2, 9.4, t) * (1 - smooth(11.8, 13.2, t));
+    weapon.introW = smooth(6.4, 7.4, t) * (1 - smooth(10.6, 12.4, t));
     if (li !== intro.line) { intro.line = li; $('sub').textContent = li >= 0 ? IN_LINES[li][1] : ''; $('sub').style.opacity = li >= 0 ? 1 : 0; }
     if (t > IN_END - 1.2) $('sub').style.opacity = 0;
     if (t > IN_END) endIntro();
@@ -721,7 +721,7 @@ function frame(now) {
   camera.position.set(p.pos.x + Math.sin(p.yaw) * seatZ, p.pos.y + eyeH + (p.ground ? Math.sin(weapon.bob * 2) * clamp(move / 9) * 0.035 * S.bobAmt : 0), p.pos.z + Math.cos(p.yaw) * seatZ);
   shakeT = Math.max(0, shakeT - dt);
   p.pitch = Math.max(p.pitch, -0.8);
-  if (intro) { const t = intro.t, up = smooth(8.4, 12.6, t); camera.rotation.set(lerp(1.05 + Math.sin(t * 0.5) * 0.05, intro.pitch0, up), p.yaw + Math.sin(t * 0.4) * 0.12 * (1 - up), Math.sin(t * 0.7) * 0.1 * (1 - up)); } else if (cut) { camera.rotation.set(cut.pit, p.yaw + cut.yawOff, cut.roll); } else if (dead) { camera.rotation.set(dead.pit, p.yaw, dead.roll); } else camera.rotation.set(p.pitch + weapon.kick * 0.012 + (Math.random() - 0.5) * shakeT * 0.08 * S.shake, p.yaw + (Math.random() - 0.5) * shakeT * 0.08 * S.shake, 0);
+  if (intro) { const t = intro.t, up = smooth(9.4, 12.6, t); camera.rotation.set(lerp(lerp(1.05 + Math.sin(t * 0.5) * 0.05, -0.75 + Math.sin(t * 1.1) * 0.02, smooth(5.6, 7.4, t)), intro.pitch0, up), p.yaw + Math.sin(t * 0.4) * 0.12 * (1 - up), Math.sin(t * 0.7) * 0.1 * (1 - up)); } else if (cut) { camera.rotation.set(cut.pit, p.yaw + cut.yawOff, cut.roll); } else if (dead) { camera.rotation.set(dead.pit, p.yaw, dead.roll); } else camera.rotation.set(p.pitch + weapon.kick * 0.012 + (Math.random() - 0.5) * shakeT * 0.08 * S.shake, p.yaw + (Math.random() - 0.5) * shakeT * 0.08 * S.shake, 0);
   if (window.__cam) { camera.position.copy(window.__cam.p); camera.lookAt(window.__cam.t); }
   const fov = S.fov - chargeT * 10 + (move > 7.5 ? 6 : 0) + (G.bike.riding ? Math.min(16, G.bike.speed * 0.45) : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 8)); camera.updateProjectionMatrix(); }
