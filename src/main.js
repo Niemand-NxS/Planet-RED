@@ -173,7 +173,7 @@ G.quests = createQuests(G, { x: 0, z: -8 });
 G.bosses = createBosses(G);
 G.cave = createCave(G);
 G.sun = () => sky.sunDir.y;
-G.onRide = (on) => { pbody.g.visible = !on; weapon.scene.visible = !on; if (on) weapon.holstered = true; };
+G.onRide = (on) => { document.body.classList.toggle('riding', on); pbody.g.visible = !on; weapon.scene.visible = !on; if (on) weapon.holstered = true; };
 G.bike = createBike(G);
 G.prints = createPrints(scene, G);
 const holster = () => { if (!running) return; if (!save.gun) { if (!intro && !cut && !dead) toast('Du hast keine Waffe — such in der Kapsel'); return; } weapon.holstered = !weapon.holstered; chargeT = 0; toast(weapon.holstered ? 'Waffe weggepackt · schneller unterwegs' : 'Waffe gezogen'); };
@@ -596,6 +596,45 @@ function sunExposure() {
 }
 
 // ---------- HUD ----------
+
+// ---------- Minimap ----------
+const miniC = $('miniC'), mctx = miniC.getContext('2d'), terr = document.createElement('canvas'); terr.width = terr.height = 44;
+const tctx = terr.getContext('2d'), timg = tctx.createImageData(44, 44);
+let tX = 1e9, tZ = 1e9, tR = 0, tAge = 0;
+function mini(dt, marks) {
+  const hide = G.cave.active || (G.indoors?.() ?? false);
+  $('mini').style.display = hide ? 'none' : '';
+  if (hide) return;
+  const R = G.bike.riding ? 300 : 130, S2 = 112;
+  tAge += dt;
+  if (tR !== R || (tAge > 0.8 && Math.hypot(p.pos.x - tX, p.pos.z - tZ) > R * 0.08) || Math.hypot(p.pos.x - tX, p.pos.z - tZ) > R * 0.4) {
+    tX = p.pos.x; tZ = p.pos.z; tR = R; tAge = 0;
+    const d = new Uint8ClampedArray(timg.data.buffer), st = (R * 2) / 44;
+    for (let j = 0; j < 44; j++) for (let i = 0; i < 44; i++) {
+      const x = tX - R + (i + 0.5) * st, z = tZ - R + (j + 0.5) * st, h = height(x, z);
+      const s = clamp((h - height(x + st, z + st)) * 0.07, -0.5, 0.5), a = clamp((h + 10) / 80, 0, 1), k = (j * 44 + i) * 4;
+      d[k] = 150 + a * 40 + s * 150; d[k + 1] = 105 + a * 26 + s * 110; d[k + 2] = 62 + a * 12 + s * 70; d[k + 3] = 255;
+    }
+    tctx.putImageData(timg, 0, 0);
+  }
+  const c = S2 / 2, sc = c / R;
+  mctx.clearRect(0, 0, S2, S2);
+  mctx.save(); mctx.translate(c, c); mctx.rotate(p.yaw);
+  mctx.imageSmoothingEnabled = true;
+  mctx.drawImage(terr, (tX - p.pos.x - R) * sc, (tZ - p.pos.z - R) * sc, R * 2 * sc, R * 2 * sc);
+  mctx.restore();
+  const put = (x, z, col, r, sq) => {
+    const dx = x - p.pos.x, dz = z - p.pos.z, sx = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw), sy = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
+    let l = Math.hypot(sx, sy) * sc; const k = l > c - 6 ? (c - 6) / l : 1;
+    mctx.fillStyle = col; mctx.beginPath();
+    if (sq) mctx.rect(c + sx * sc * k - r, c + sy * sc * k - r, r * 2, r * 2); else mctx.arc(c + sx * sc * k, c + sy * sc * k, r, 0, 7);
+    mctx.fill();
+  };
+  put(site.pod.x, site.pod.z, '#d8d0c0', 3, true);
+  for (const mk of marks) put(mk.x, mk.z, mk.goal ? '#f0c060' : mk.bike ? '#e8a04a' : mk.foe ? '#c0442c' : mk.part ? '#9ac0a0' : '#d89a5a', mk.goal ? 4 : 3, !!mk.bike);
+  mctx.fillStyle = '#2a1c10'; mctx.strokeStyle = '#f4e4c8'; mctx.lineWidth = 1.5;
+  mctx.beginPath(); mctx.moveTo(c, c - 7); mctx.lineTo(c + 5, c + 5); mctx.lineTo(c, c + 2); mctx.lineTo(c - 5, c + 5); mctx.closePath(); mctx.fill(); mctx.stroke();
+}
 let inCave = false, banner = 0, region = -1, sunVal = 0, sunTimer = 0, hudTimer = 0;
 function showBanner(title, sub) { $('bTitle').textContent = title; $('bSub').textContent = sub; $('banner').classList.add('on'); banner = 4.5; }
 const compass = $('strip');
@@ -628,6 +667,7 @@ function hud(dt) {
     if (Math.abs(diff) < 6 && !nearest) nearest = `${m.name} · ${d} m`;
   });
   $('target').textContent = nearest;
+  mini(dt, marks);
   if ((hudTimer -= dt) > 0) return;
   $('mode').textContent = MODES[weapon.mode];
   hudTimer = 0.12;

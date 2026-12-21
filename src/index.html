@@ -26,7 +26,7 @@ button:hover{background:rgba(238,227,211,.1)}
 #info{font-size:11px;color:#d8ccba;display:flex;justify-content:space-between;margin-top:3px}
 #gun{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));width:min(210px,40vw);font-size:11px;letter-spacing:.08em}
 .bar{height:5px;background:rgba(0,0,0,.4);margin:4px 0}.bar i{display:block;height:100%;width:0;background:#d9974f;transition:width .12s}
-body.nogun #solar{display:none}#solar{transition:opacity .6s}#solar.dim{opacity:.35}#solar.dim .bar{height:2px}#solar.dim #state{display:none}.bar.v i{background:#b9563c}.bar.h2 i{background:#a89366}.bar.w i{background:#8fa3a8}#temp{margin:2px 0 6px}.bar.h{height:2px}.bar.h i{background:#c4503a}
+body.nogun #solar{display:none}#mini{position:absolute;right:14px;top:calc(150px + env(safe-area-inset-top));width:112px;height:112px;border-radius:50%;overflow:hidden;border:2px solid rgba(232,200,150,.55);background:rgba(40,26,14,.5);box-shadow:0 0 0 2px rgba(20,12,6,.45),inset 0 0 14px rgba(20,10,4,.5);pointer-events:none}#mini canvas{display:block}body.riding #gun,body.riding #cross,body.riding #bFire,body.riding #bFocus,body.riding #bHolster,body.riding #bJump,body.riding #bBag{display:none!important}body.riding #mini{width:140px;height:140px}body.riding #mini canvas{width:140px;height:140px}#solar{transition:opacity .6s}#solar.dim{opacity:.35}#solar.dim .bar{height:2px}#solar.dim #state{display:none}.bar.v i{background:#b9563c}.bar.h2 i{background:#a89366}.bar.w i{background:#8fa3a8}#temp{margin:2px 0 6px}.bar.h{height:2px}.bar.h i{background:#c4503a}
 .touch #gun{bottom:auto;top:calc(52px + env(safe-area-inset-top))}
 #banner{position:absolute;top:22%;width:100%;text-align:center;opacity:0;transition:opacity 1.2s}#banner.on{opacity:1}
 #bTitle{font-size:clamp(22px,4vw,34px);font-weight:300;letter-spacing:.3em;text-transform:uppercase}#bSub{font-size:12px;letter-spacing:.2em}
@@ -89,6 +89,7 @@ body:not(.novisor):not(.touch) #comp{transform:translateX(-50%) perspective(760p
   <div id="cross"></div>
   <div id="comp"><div id="strip"></div><div id="info"><span id="clock"></span><span id="dist"></span></div><div id="target"></div><div id="signal"></div></div>
   <div id="gun">VITAL<div class="bar v"><i id="hp"></i></div>NAHRUNG<div class="bar h2"><i id="hunger"></i></div>WASSER<div class="bar w"><i id="thirst"></i></div><div id="temp"></div><div id="solar" class="dim">SOLARKERN · <span id="mode">Puls</span><div class="bar"><i id="energy"></i></div><div class="bar h"><i id="heat"></i></div><span id="state"></span></div></div>
+  <div id="mini"><canvas id="miniC" width="112" height="112"></canvas></div>
   <div id="quest"><small>ZIEL</small><b id="qName"></b><span id="qHint"></span></div>
   <div id="mark" hidden><i></i><span id="markD"></span></div>
   <div id="banner"><div id="bTitle"></div><div id="bSub"></div></div>
