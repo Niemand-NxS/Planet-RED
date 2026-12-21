@@ -136,15 +136,18 @@ export class Weapon {
     const st = smooth(0, 1, this.stow);
     this.gun.visible = this.stow < 0.98;
     this.rdown = lerp(this.rdown ?? 0, smooth(0.2, 0.65, -cam.rotation.x), 1 - Math.exp(-dt * 9));
+    const iw = this.introW || 0;
+    if (iw > 0) this.rdown = 1;
     this.relaxed.visible = this.stow > 0.03 && this.rdown > 0.02;
     if (this.relaxed.visible) {
-      const a = smooth(0.0, 1, this.stow) * this.rdown, sw = Math.sin(this.bob) * clamp(move / 9);
+      const a = iw > 0 ? iw : smooth(0.0, 1, this.stow) * this.rdown, sw = Math.sin(this.bob) * clamp(move / 9);
       this.relaxed.userData.hands.forEach((h) => {
         const d = h.userData.d, ph = sw * d;
         h.position.set(d * (narrow ? 0.085 : 0.2) + this.sway.x * 0.8 + d * run * 0.01, -0.215 - (1 - a) * 0.42 - Math.abs(Math.cos(this.bob)) * amp * 0.9 + this.sway.y + Math.sin(t * 1.3 + d) * 0.0025, -0.4 + ph * 0.07 * (1 + run * 0.6));
         h.visible = !(d < 0 && this.torchShow > 0.3);
         h.rotation.set(0.5 - ph * 0.22 * (1 + run) + (1 - a) * 0.5, -d * 0.1 + this.sway.x, 0);
         h.userData.inner.rotation.z = -d * 1.1;
+        if (iw > 0) { h.position.z -= 0.08 + Math.sin(t * 2.6 + d * 2) * 0.012 * iw; h.position.x += d * 0.04; h.rotation.x += 0.35 + Math.sin(t * 2.6 + d * 2) * 0.05; }
       });
     }
     this.gun.position.set(

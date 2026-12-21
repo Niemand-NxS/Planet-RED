@@ -56,6 +56,7 @@ const fresh = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0.33, day: 1, energy:
 function rawSlot(n) { try { return JSON.parse(localStorage.getItem(SLOTKEY(n))); } catch { return null; } }
 function load(n = slot) { try { const f = fresh(), s = { ...f, ...JSON.parse(localStorage.getItem(SLOTKEY(n))) }; s.stats = { ...f.stats, ...s.stats }; return s; } catch { return fresh(); } }
 let save = load();
+if (save.gun === undefined) save.gun = !!(save.intro || save.dist > 5 || save.log);
 if (!save.akku2) { save.akku2 = true; save.energy = 500 + (save.up?.cap || 0) * 150; }
 let quality = (() => { try { return localStorage.getItem('planet-red-q'); } catch { return null; } })() || (touch ? 'mittel' : 'hoch');
 
@@ -175,7 +176,7 @@ G.sun = () => sky.sunDir.y;
 G.onRide = (on) => { pbody.g.visible = !on; weapon.scene.visible = !on; if (on) weapon.holstered = true; };
 G.bike = createBike(G);
 G.prints = createPrints(scene, G);
-const holster = () => { if (!running) return; weapon.holstered = !weapon.holstered; chargeT = 0; toast(weapon.holstered ? 'Waffe weggepackt · schneller unterwegs' : 'Waffe gezogen'); };
+const holster = () => { if (!running) return; if (!save.gun) { if (!intro && !cut && !dead) toast('Du hast keine Waffe — such in der Kapsel'); return; } weapon.holstered = !weapon.holstered; chargeT = 0; toast(weapon.holstered ? 'Waffe weggepackt · schneller unterwegs' : 'Waffe gezogen'); };
 G.onContact = () => G.records.contact();
 G.interactions.push(() => (save.log && Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5) || G.base.near('werkbank', p.pos.x, p.pos.z, 3.5) ? { label: 'Werkbank benutzen', run: () => G.upgrades.open() } : null);
 G.interactions.push(() => G.base.near('lager', p.pos.x, p.pos.z, 4) ? { label: 'Schlafen', hold: 1, run: () => { G.sleep(); persist(); } } : null);
@@ -248,7 +249,7 @@ function startCut() {
 }
 function endCut() {
   cut = null; $('lids').classList.remove('on'); $('sub').style.opacity = 0; $('c').style.filter = '';
-  $('hud').hidden = false; weapon.scene.visible = true; pbody.g.visible = true; persist();
+  $('hud').hidden = false; weapon.introW = 0; weapon.holstered = !save.gun; weapon.scene.visible = true; pbody.g.visible = true; persist();
 }
 const angD = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 function cutFrame(dt) {
@@ -292,14 +293,14 @@ const EYES = [[0, 0], [1.4, 0], [2.2, 0.28], [2.7, 0.28], [3.0, 0], [3.8, 0], [4
 const eyeOpen = (t) => { for (let i = 1; i < EYES.length; i++) if (t <= EYES[i][0]) { const [a, b] = [EYES[i - 1], EYES[i]], k = smooth(a[0], b[0], t); return lerp(a[1], b[1], k); } return 1; };
 function beginIntro() {
   intro = { t: 0, line: -1, pitch0: p.pitch };
-  $('lids').classList.add('on'); $('hud').hidden = true; weapon.scene.visible = false; pbody.g.visible = false; $('skip').style.opacity = 1;
+  $('lids').classList.add('on'); $('hud').hidden = true; weapon.holstered = true; weapon.introW = 0; pbody.g.visible = false; $('skip').style.opacity = 1;
   setTimeout(() => { if ($('skip')) $('skip').style.opacity = 0; }, 6000);
 }
 function endIntro() {
   if (!intro) return;
   intro = null; save.intro = true;
   $('lids').classList.remove('on'); $('sub').style.opacity = 0; $('skip').style.opacity = 0; $('c').style.filter = '';
-  $('hud').hidden = false; weapon.scene.visible = true; pbody.g.visible = true; persist();
+  $('hud').hidden = false; weapon.introW = 0; weapon.holstered = !save.gun; weapon.scene.visible = true; pbody.g.visible = true; persist();
 }
 function start() {
   initAudio(); running = true;
@@ -510,6 +511,7 @@ hold('prompt', () => { const a = findAction(); if (a && !a.hold) tapped = true; 
 // ---------- Interaktion ----------
 let logAt = 0;
 G.readLog = () => { sfx.read(); $('log').hidden = false; logAt = performance.now(); save.log = true; persist(); };
+G.interactions.unshift(() => !save.gun && Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5 ? { label: 'Solarwaffe aus dem Notfallfach nehmen', run: () => { save.gun = true; weapon.holstered = false; document.body.classList.remove('nogun'); sfx.read?.(); G.banner?.('Solarwaffe gefunden', 'Notfallfach der Kapsel'); persist(); } } : null);
 G.interactions.push(() => !save.log && Math.hypot(p.pos.x - site.pod.x, p.pos.z - site.pod.z) < 6.5 ? { label: 'Bordlog lesen', run: G.readLog } : null);
 let current = null, holding = null, holdT = 0;
 const findAction = () => { for (const f of G.interactions) { const a = f(); if (a) return a; } return null; };
@@ -672,6 +674,7 @@ function frame(now) {
     }
     weapon.charge = chargeT; weapon.aiming = fireHeld || fireQueued || focusHeld;
     if (intro || cut || dead || G.bike.riding) { fireQueued = false; fireHeld = false; focusHeld = false; chargeT = 0; }
+    if (!save.gun) { if (fireQueued && !intro && !cut && !dead) toast('Du hast keine Waffe — such in der Kapsel'); weapon.holstered = true; fireQueued = false; fireHeld = false; focusHeld = false; chargeT = 0; weapon.charge = 0; weapon.aiming = false; }
     if (weapon.holstered && fireQueued) weapon.holstered = false;
     else if (!focusHeld && (fireQueued || fireHeld)) weapon.fire(camera, 0);
     fireQueued = false;
@@ -706,6 +709,7 @@ function frame(now) {
     $('lids').children[0].style.height = $('lids').children[1].style.height = (50 * (1 - eyeOpen(t))) + '%';
     $('c').style.filter = `blur(${(9 * (1 - smooth(2.5, 9, t))).toFixed(1)}px) brightness(${(0.65 + 0.35 * smooth(1, 9, t)).toFixed(2)})`;
     const li = IN_LINES.reduce((r, l, i) => (t >= l[0] ? i : r), -1);
+    weapon.introW = smooth(8.2, 9.4, t) * (1 - smooth(11.8, 13.2, t));
     if (li !== intro.line) { intro.line = li; $('sub').textContent = li >= 0 ? IN_LINES[li][1] : ''; $('sub').style.opacity = li >= 0 ? 1 : 0; }
     if (t > IN_END - 1.2) $('sub').style.opacity = 0;
     if (t > IN_END) endIntro();
@@ -739,6 +743,7 @@ function frame(now) {
   look.x = look.y = 0;
   updateAudio(elapsed, p.pos.y, chargeT);
   if (running) { hud(dt); camera.updateMatrixWorld(); G.quests.draw(camera); }
+  document.body.classList.toggle('nogun', !save.gun);
   $('cross').hidden = weapon.holstered;
 
   if (!started) { station.update(dt); station.render(renderer); return; }

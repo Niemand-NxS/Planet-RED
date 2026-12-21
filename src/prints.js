@@ -7,11 +7,10 @@ function tex(draw) {
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 128); x.fillStyle = '#5b3f2a'; draw(x);
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
 }
-const boot = (x) => {            // Stiefelsohle mit Profil
-  x.beginPath(); x.ellipse(32, 38, 19, 30, 0, 0, 7); x.fill();                 // Ballen/Spitze
-  x.beginPath(); x.ellipse(32, 98, 14, 22, 0, 0, 7); x.fill();                 // Ferse
-  x.fillStyle = '#fff'; for (let i = 0; i < 6; i++) x.fillRect(12, 20 + i * 8, 40, 2.5);
-  x.fillRect(14, 74, 36, 5);
+const boot = (x) => {            // runde Stiefelsohle, leichtes Profil
+  x.beginPath(); x.ellipse(32, 46, 24, 36, 0, 0, 7); x.fill();                 // Ballen/Spitze
+  x.beginPath(); x.ellipse(32, 98, 19, 24, 0, 0, 7); x.fill();                 // Ferse
+  x.fillStyle = '#fff'; x.fillRect(8, 76, 48, 4); for (let i = 0; i < 3; i++) x.fillRect(18, 28 + i * 12, 28, 2);
 };
 const claw = (x) => {            // drei Krallenzehen und Ballen
   x.beginPath(); x.ellipse(32, 84, 16, 20, 0, 0, 7); x.fill();
@@ -67,8 +66,8 @@ export function createPrints(scene, G) {
       const stride = move > 7 ? 1.25 : 0.82;
       if (acc >= stride && move > 0.8) {
         acc = 0; side = -side;
-        const hd = Math.atan2(-p.vx, -p.vz), px = Math.cos(hd) * 0.12 * side, pz = -Math.sin(hd) * 0.12 * side;
-        feet.add(p.pos.x + px, p.pos.z + pz, hd + Math.PI, 0.15, 0.34, move > 7 ? 1 : 0.9);
+        const hd = p.yaw, px = Math.cos(hd) * 0.12 * side, pz = -Math.sin(hd) * 0.12 * side;
+        feet.add(p.pos.x + px, p.pos.z + pz, hd + Math.PI, 0.19, 0.3, move > 7 ? 0.45 : 0.38);
       }
     },
   };

@@ -26,7 +26,7 @@ button:hover{background:rgba(238,227,211,.1)}
 #info{font-size:11px;color:#d8ccba;display:flex;justify-content:space-between;margin-top:3px}
 #gun{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));width:min(210px,40vw);font-size:11px;letter-spacing:.08em}
 .bar{height:5px;background:rgba(0,0,0,.4);margin:4px 0}.bar i{display:block;height:100%;width:0;background:#d9974f;transition:width .12s}
-#solar{transition:opacity .6s}#solar.dim{opacity:.35}#solar.dim .bar{height:2px}#solar.dim #state{display:none}.bar.v i{background:#b9563c}.bar.h2 i{background:#a89366}.bar.w i{background:#8fa3a8}#temp{margin:2px 0 6px}.bar.h{height:2px}.bar.h i{background:#c4503a}
+body.nogun #solar{display:none}#solar{transition:opacity .6s}#solar.dim{opacity:.35}#solar.dim .bar{height:2px}#solar.dim #state{display:none}.bar.v i{background:#b9563c}.bar.h2 i{background:#a89366}.bar.w i{background:#8fa3a8}#temp{margin:2px 0 6px}.bar.h{height:2px}.bar.h i{background:#c4503a}
 .touch #gun{bottom:auto;top:calc(52px + env(safe-area-inset-top))}
 #banner{position:absolute;top:22%;width:100%;text-align:center;opacity:0;transition:opacity 1.2s}#banner.on{opacity:1}
 #bTitle{font-size:clamp(22px,4vw,34px);font-weight:300;letter-spacing:.3em;text-transform:uppercase}#bSub{font-size:12px;letter-spacing:.2em}
