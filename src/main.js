@@ -4,6 +4,7 @@ import { Sky, DAY_SECONDS } from './sky.js';
 import { Weapon } from './weapon.js';
 import { buildSite } from './site.js';
 import { height, weights, REGIONS } from './regions.js';
+import { poisNear, TYPES } from './poi.js';
 import { clamp, lerp, smooth } from './noise.js';
 import { initAudio, updateAudio, sfx, setVolume } from './audio.js';
 import * as cloud from './cloud.js';
@@ -52,7 +53,7 @@ const S = (() => { try { return { ...SDEF, ...JSON.parse(localStorage.getItem('p
 if (S.bob === false) S.bobAmt = 0; delete S.bob;
 const saveSettings = () => { try { localStorage.setItem('planet-red-settings', JSON.stringify(S)); } catch {} };
 const fresh = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0.33, day: 1, energy: 500, dist: 0, seen: [0], log: false,
-  store: {}, contact: null, play: 0, artifacts: [], jobs: [], track: null, slept: false, looted: [], visited: [], logs: [], blueprints: [], parts: [], mined: {}, hp: 100, hunger: 90, thirst: 85, temp: 37, thermo: 0, structures: [], inv: { ration: 2, wasser: 2 }, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0, crates: 0 } });
+  store: {}, contact: null, play: 0, artifacts: [], jobs: [], track: null, slept: false, looted: [], visited: [], map: [], logs: [], blueprints: [], parts: [], mined: {}, hp: 100, hunger: 90, thirst: 85, temp: 37, thermo: 0, structures: [], inv: { ration: 2, wasser: 2 }, bosses: [], up: {}, stats: { kills: 0, bosses: 0, deaths: 0, harvested: 0, crates: 0 } });
 function rawSlot(n) { try { return JSON.parse(localStorage.getItem(SLOTKEY(n))); } catch { return null; } }
 function load(n = slot) { try { const f = fresh(), s = { ...f, ...JSON.parse(localStorage.getItem(SLOTKEY(n))) }; s.stats = { ...f.stats, ...s.stats }; return s; } catch { return fresh(); } }
 let save = load();
@@ -439,9 +440,11 @@ document.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => setQuali
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !touch) pause(); });
 addEventListener('keydown', (e) => {
   if (intro && running) { if (['Escape', 'Space', 'Enter'].includes(e.code)) { e.preventDefault(); endIntro(); } return; }
+  if (bigOpen) { if (['KeyM', 'Escape', 'Tab'].includes(e.code)) { e.preventDefault(); closeMap(); } return; }
   if (G.panel.open) { if (['KeyI', 'KeyJ', 'Tab', 'Escape'].includes(e.code)) { e.preventDefault(); G.panel.close(); } return; }
   if (e.code === 'Escape' || e.code === 'KeyP') pause();
   if (!running) return;
+  if (e.code === 'KeyM' && !e.repeat) { e.preventDefault(); return openMap(); }
   if (e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); return G.openBag(); }
   keys.add(e.code);
   if (e.code === 'Space') { jumpQueued = true; e.preventDefault(); }
@@ -597,11 +600,86 @@ function sunExposure() {
 
 // ---------- HUD ----------
 
+
+// ---------- Weltkarte ----------
+const CELL = 60, MAPW = 3300, MPX = 10, MCELLS = 6;
+const keyOf = (cx, cz) => (cx + 512) * 1024 + (cz + 512);
+let seen = null, seenN = -1, mapT = 0, bigOpen = false, mapCache = null, painted = new Set(), mapPois = null;
+let seenSrc = null;
+const seenSet = () => { if (!save.map) save.map = []; if (!seen || seenSrc !== save.map) { seen = new Set(save.map); seenSrc = save.map; painted = new Set(); mapCache = null; } return seen; };
+function markSeen(dt) {
+  if ((mapT -= dt) > 0 || G.cave.active) return; mapT = 0.5;
+  const s = seenSet(), c0x = Math.floor(p.pos.x / CELL), c0z = Math.floor(p.pos.z / CELL), r = G.bike.riding ? 3 : 2;
+  for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
+    if (i * i + j * j > r * r + 1) continue;
+    const k = keyOf(c0x + i, c0z + j); if (!s.has(k)) { s.add(k); save.map.push(k); }
+  }
+}
+function paintCell(k) {
+  if (painted.has(k)) return; painted.add(k);
+  const cx = Math.floor(k / 1024) - 512, cz = (k % 1024) - 512;
+  const im = mapCache.getContext('2d'), id = im.createImageData(MCELLS, MCELLS), d = id.data;
+  for (let j = 0; j < MCELLS; j++) for (let i = 0; i < MCELLS; i++) {
+    const x = cx * CELL + (i + 0.5) * MPX, z = cz * CELL + (j + 0.5) * MPX, h = height(x, z);
+    const s = clamp((h - height(x + MPX, z + MPX)) * 0.06, -0.5, 0.5), a = clamp((h + 10) / 80, 0, 1), q = (j * MCELLS + i) * 4;
+    d[q] = 150 + a * 40 + s * 150; d[q + 1] = 105 + a * 26 + s * 110; d[q + 2] = 62 + a * 12 + s * 70; d[q + 3] = 255;
+  }
+  im.putImageData(id, Math.floor((cx * CELL + MAPW) / MPX), Math.floor((cz * CELL + MAPW) / MPX));
+}
+const bm = { x: 0, z: 0, mpp: 6, drag: null, mx: -1, my: -1 };
+function bigDraw() {
+  if (!bigOpen) return;
+  const cv = $('bigC'), ctx = cv.getContext('2d'), w = cv.width, h = cv.height, s = seenSet();
+  if (!mapCache) { mapCache = document.createElement('canvas'); mapCache.width = mapCache.height = (MAPW * 2) / MPX; }
+  let n = 0; for (const k of s) if (!painted.has(k)) { paintCell(k); if (++n > 60) break; }
+  ctx.fillStyle = '#1d140d'; ctx.fillRect(0, 0, w, h);
+  ctx.imageSmoothingEnabled = bm.mpp > 8;
+  const X = (x) => (x - bm.x) / bm.mpp + w / 2, Z = (z) => (z - bm.z) / bm.mpp + h / 2;
+  ctx.drawImage(mapCache, X(-MAPW), Z(-MAPW), (MAPW * 2) / bm.mpp, (MAPW * 2) / bm.mpp);
+  ctx.strokeStyle = 'rgba(232,200,150,.12)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let g = -MAPW; g <= MAPW; g += 500) { ctx.moveTo(X(g), 0); ctx.lineTo(X(g), h); ctx.moveTo(0, Z(g)); ctx.lineTo(w, Z(g)); }
+  ctx.stroke();
+  const items = [];
+  const add = (x, z, col, r, name, sh) => { const sx = X(x), sy = Z(z); if (sx < -10 || sy < -10 || sx > w + 10 || sy > h + 10) return; items.push({ sx, sy, name }); ctx.fillStyle = col; ctx.strokeStyle = '#1d140d'; ctx.lineWidth = 1.5; ctx.beginPath(); if (sh === 'sq') ctx.rect(sx - r, sy - r, r * 2, r * 2); else if (sh === 'dia') { ctx.moveTo(sx, sy - r - 1); ctx.lineTo(sx + r + 1, sy); ctx.lineTo(sx, sy + r + 1); ctx.lineTo(sx - r - 1, sy); ctx.closePath(); } else ctx.arc(sx, sy, r, 0, 7); ctx.fill(); ctx.stroke(); };
+  add(site.pod.x, site.pod.z, '#d8d0c0', 5, 'Rettungskapsel', 'sq');
+  for (const q of mapPois || []) add(q.x, q.z, q.vis ? '#d89a5a' : '#8a6a48', 4, q.vis ? q.name : 'Unerforschter Ort', 'dia');
+  for (const mk of G.bike.marks()) add(mk.x, mk.z, '#e8a04a', 5, mk.name, 'sq');
+  const goal = G.quests.target(); if (goal) add(goal.x, goal.z, '#f0c060', 6, goal.name || 'Ziel', 'dia');
+  const px = X(p.pos.x), py = Z(p.pos.z); ctx.save(); ctx.translate(px, py); ctx.rotate(-p.yaw + Math.PI);
+  ctx.fillStyle = '#2a1c10'; ctx.strokeStyle = '#f4e4c8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 9); ctx.lineTo(6, -7); ctx.lineTo(0, -3); ctx.lineTo(-6, -7); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = 'rgba(244,228,200,.8)'; ctx.font = '12px sans-serif'; ctx.fillText('N', w - 22, 20);
+  let best = null, bd = 14; for (const it of items) { const dd = Math.hypot(it.sx - bm.mx, it.sy - bm.my); if (dd < bd) { bd = dd; best = it; } }
+  $('bigTip').textContent = best ? best.name : '';
+  $('bigInfo').textContent = `${s.size} Gebiete erkundet · ${Math.round(bm.mpp * 100)} m/100 px`;
+  requestAnimationFrame(bigDraw);
+}
+function openMap() {
+  if (!running || bigOpen || intro || cut || dead) return;
+  bigOpen = true; running = false; keys.clear(); fireHeld = focusHeld = false; holding = null; document.exitPointerLock?.();
+  const s = seenSet();
+  mapPois = poisNear(p.pos.x, p.pos.z, 2600).filter((q) => s.has(keyOf(Math.floor(q.x / CELL), Math.floor(q.z / CELL)))).map((q) => ({ x: q.x, z: q.z, name: TYPES[q.type].name, vis: save.visited.includes(q.id) }));
+  bm.x = p.pos.x; bm.z = p.pos.z; bm.mpp = 6;
+  $('bigmap').hidden = false; sizeMap(); requestAnimationFrame(bigDraw);
+}
+function closeMap() { if (!bigOpen) return; bigOpen = false; $('bigmap').hidden = true; running = true; persist(); if (!touch) $('c').requestPointerLock?.()?.catch?.(() => {}); }
+function sizeMap() { const r = $('bigC').getBoundingClientRect(); $('bigC').width = Math.max(200, Math.round(r.width)); $('bigC').height = Math.max(150, Math.round(r.height)); }
+addEventListener('resize', () => bigOpen && sizeMap());
+$('mini').onclick = openMap; $('bigClose').onclick = closeMap;
+$('bigZin').onclick = () => (bm.mpp = Math.max(1.5, bm.mpp / 1.5)); $('bigZout').onclick = () => (bm.mpp = Math.min(30, bm.mpp * 1.5));
+$('bigHome').onclick = () => { bm.x = p.pos.x; bm.z = p.pos.z; };
+$('bigC').addEventListener('wheel', (e) => { e.preventDefault(); bm.mpp = clamp(bm.mpp * (e.deltaY > 0 ? 1.15 : 1 / 1.15), 1.5, 30); }, { passive: false });
+$('bigC').addEventListener('pointerdown', (e) => { $('bigC').setPointerCapture(e.pointerId); bm.drag = { x: e.clientX, y: e.clientY }; });
+$('bigC').addEventListener('pointermove', (e) => {
+  const r = $('bigC').getBoundingClientRect(); bm.mx = (e.clientX - r.left) * ($('bigC').width / r.width); bm.my = (e.clientY - r.top) * ($('bigC').height / r.height);
+  if (bm.drag) { bm.x -= (e.clientX - bm.drag.x) * bm.mpp * ($('bigC').width / r.width); bm.z -= (e.clientY - bm.drag.y) * bm.mpp * ($('bigC').height / r.height); bm.drag = { x: e.clientX, y: e.clientY }; }
+});
+$('bigC').addEventListener('pointerup', () => (bm.drag = null));
 // ---------- Minimap ----------
 const miniC = $('miniC'), mctx = miniC.getContext('2d'), terr = document.createElement('canvas'); terr.width = terr.height = 44;
 const tctx = terr.getContext('2d'), timg = tctx.createImageData(44, 44);
 let tX = 1e9, tZ = 1e9, tR = 0, tAge = 0;
 function mini(dt, marks) {
+  markSeen(dt);
   const hide = G.cave.active || (G.indoors?.() ?? false);
   $('mini').style.display = hide ? 'none' : '';
   if (hide) return;
