@@ -26,7 +26,11 @@ button:hover{background:rgba(238,227,211,.1)}
 #info{font-size:11px;color:#d8ccba;display:flex;justify-content:space-between;margin-top:3px}
 #gun{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));width:min(210px,40vw);font-size:11px;letter-spacing:.08em}
 .bar{height:5px;background:rgba(0,0,0,.4);margin:4px 0}.bar i{display:block;height:100%;width:0;background:#d9974f;transition:width .12s}
-body.nogun #solar{display:none}#mini{cursor:pointer}#bigmap{position:fixed;inset:0;z-index:6;background:rgba(14,9,5,.72);display:flex;align-items:center;justify-content:center}#bigmap[hidden]{display:none}
+body.nogun #solar{display:none}#crash{position:fixed;inset:0;pointer-events:none;z-index:2}#crash[hidden]{display:none}
+#crashFlash{position:absolute;inset:0;background:#ffdca8;opacity:0}#crashCk{position:absolute;inset:0;display:none}#crash.cockpit #crashCk{display:block}
+#crashCk::before{content:'';position:absolute;inset:-2vmin;border:solid #17110c;border-width:9vh 6vw 22vh;border-radius:14vmin;box-shadow:inset 0 0 8vmin rgba(0,0,0,.8),0 0 0 20vmin #17110c;animation:ckA .7s infinite alternate}
+#crashCk i{position:absolute;top:0;bottom:18vh;width:2.6vw;background:#17110c}#crashCk i:nth-child(1){left:26%;transform:rotate(14deg)}#crashCk i:nth-child(2){right:26%;transform:rotate(-14deg)}#crashCk i:nth-child(3){left:0;right:0;width:auto;top:auto;bottom:0;height:23vh;border-top:3px solid #4a3626}
+#crashWarn{position:absolute;left:0;right:0;top:11vh;text-align:center;letter-spacing:.12em;font-size:14px;color:#f08048;animation:ckA .35s infinite alternate}@keyframes ckA{from{opacity:1}to{opacity:.72}}#mini{cursor:pointer}#bigmap{position:fixed;inset:0;z-index:6;background:rgba(14,9,5,.72);display:flex;align-items:center;justify-content:center}#bigmap[hidden]{display:none}
 .bmw{width:min(94vw,900px);height:min(88vh,640px);display:flex;flex-direction:column;background:rgba(30,20,12,.94);border:2px solid rgba(232,200,150,.55);border-radius:16px;box-shadow:0 0 0 2px rgba(20,12,6,.5),inset 0 0 24px rgba(20,10,4,.5);padding:10px 12px;position:relative;color:#f0dfc4}
 .bmh{display:flex;align-items:center;gap:14px;padding:2px 2px 8px}.bmh b{letter-spacing:.2em;font-size:13px;color:#e8c898}.bmh span{font-size:12px;opacity:.75}.bmb{margin-left:auto;display:flex;gap:6px;opacity:1!important}
 .bmb button{background:rgba(60,40,24,.8);color:#f0dfc4;border:1px solid rgba(232,200,150,.45);border-radius:8px;min-width:34px;height:30px;font-size:14px;cursor:pointer}
@@ -103,6 +107,7 @@ body:not(.novisor):not(.touch) #comp{transform:translateX(-50%) perspective(760p
 </div>
 <div id="stick"><i></i></div>
 <div id="bigmap" hidden><div class="bmw"><div class="bmh"><b>KARTE</b><span id="bigInfo"></span><span class="bmb"><button id="bigZout">−</button><button id="bigZin">+</button><button id="bigHome">Ich</button><button id="bigClose">✕</button></span></div><canvas id="bigC"></canvas><div id="bigTip"></div><small class="bmf">M oder Esc: schließen · ziehen: verschieben · Mausrad: zoomen</small></div></div>
+<div id="crash" hidden><div id="crashCk"><i></i><i></i><i></i><b id="crashWarn"></b></div><div id="crashFlash"></div></div>
 <div id="fade"></div>
 <div id="bikehud"><span>Schwebe-Bike</span><span class="bb"><i id="bikeB"></i></span><span id="bikeV">0 km/h</span></div>
 <div id="death"><h1>Zusammengebrochen</h1><div class="why" id="dWhy"></div><div class="st" id="dSt"></div><div class="go">Enter · Tippen — wieder aufwachen</div></div>

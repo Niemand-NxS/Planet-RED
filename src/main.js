@@ -5,6 +5,7 @@ import { Weapon } from './weapon.js';
 import { buildSite } from './site.js';
 import { height, weights, REGIONS } from './regions.js';
 import { poisNear, TYPES } from './poi.js';
+import { createCrash } from './crash.js';
 import { clamp, lerp, smooth } from './noise.js';
 import { initAudio, updateAudio, sfx, setVolume } from './audio.js';
 import * as cloud from './cloud.js';
@@ -224,7 +225,7 @@ const keys = new Set(), look = { x: 0, y: 0 }, stick = { x: 0, y: 0 };
 let cheatSpeed = 1;
 let running = false, fireHeld = false, focusHeld = false, fireQueued = false, jumpQueued = false;
 function turn(dx, dy, s) {
-  if (intro || cut || dead) return;
+  if (crashing || intro || cut || dead) return;
   s *= S.sens; p.yaw -= dx * s; p.pitch = clamp(p.pitch - dy * s * (S.inv ? -1 : 1), -0.8, 1.5);
   look.x += dx; look.y += dy;
 }
@@ -233,7 +234,7 @@ let cut = null, bait = null;
 const CUT_LINES = [[6.9, '… Dunkel.'], [8.6, 'Staub in der Luft. Ich brauche Licht. Etwas, das brennt.']];
 const crackM = new THREE.MeshBasicMaterial({ color: 0x0a0604 });
 function baitCheck() {
-  if (cut || intro || G.cave.active || save.parts.includes('phasenplatte')) { if (bait && !cut && (G.cave.active || save.parts.includes('phasenplatte'))) { scene.remove(bait); bait = null; } return; }
+  if (crashing || cut || intro || G.cave.active || save.parts.includes('phasenplatte')) { if (bait && !cut && (G.cave.active || save.parts.includes('phasenplatte'))) { scene.remove(bait); bait = null; } return; }
   const [bx, bz] = STATION.bait, d = Math.hypot(p.pos.x - bx, p.pos.z - bz);
   if (d < 160 && !bait) { bait = partModel('phasenplatte'); bait.position.set(bx, height(bx, bz) + 0.8, bz); bait.scale.setScalar(1.6); scene.add(bait); }
   if (d > 240 && bait) { scene.remove(bait); bait = null; }
@@ -286,12 +287,23 @@ function cutFrame(dt) {
 }
 
 const station = createStation();
-$('skip').onclick = () => endIntro();
+$('skip').onclick = () => (crashing ? endCrash() : endIntro());
 let started = false, intro = null;
 const IN_LINES = [[1.8, '… atmen.'], [4.4, 'Alles dreht sich. Sand im Mund.'], [7.8, 'Das Landemodul ist zerstört. Die Crew kann mich nicht hören.'], [11.6, 'Aufstehen. Zuerst zur Kapsel.']];
 const IN_END = 14.5;
 const EYES = [[0, 0], [1.4, 0], [2.2, 0.28], [2.7, 0.28], [3.0, 0], [3.8, 0], [4.6, 0.6], [5.4, 0.6], [5.8, 0.05], [6.3, 0.05], [7.3, 1], [999, 1]];
 const eyeOpen = (t) => { for (let i = 1; i < EYES.length; i++) if (t <= EYES[i][0]) { const [a, b] = [EYES[i - 1], EYES[i]], k = smooth(a[0], b[0], t); return lerp(a[1], b[1], k); } return 1; };
+let crashFx = null, crashing = false;
+function beginCrash() {
+  crashFx ||= createCrash(scene, G, site.podObj);
+  crashing = true; crashFx.begin();
+  $('hud').hidden = true; weapon.scene.visible = false; pbody.g.visible = false; $('skip').style.opacity = 1;
+}
+function endCrash() {
+  if (!crashing) return;
+  crashing = false; crashFx.end(); camera.fov = S.fov; camera.updateProjectionMatrix(); weapon.scene.visible = true;
+  fadeV = 0; $('fade').style.opacity = 0; beginIntro();
+}
 function beginIntro() {
   intro = { t: 0, line: -1, pitch0: p.pitch };
   $('lids').classList.add('on'); $('hud').hidden = true; weapon.holstered = true; weapon.introW = 0; pbody.g.visible = false; $('skip').style.opacity = 1;
@@ -310,7 +322,7 @@ function start() {
   if (started) { $('hud').hidden = false; return; }
   started = true;
   if (save.dist > 5) save.intro = true;
-  if (!save.intro) beginIntro(); else { $('hud').hidden = false; fadeV = 1; }
+  if (!save.intro) beginCrash(); else { $('hud').hidden = false; fadeV = 1; }
 }
 function pause() {
   if (!running) return;
@@ -439,6 +451,7 @@ if (cloud.account()) cloud.list().then((l) => { cloudInfo = l; const c = l[slot]
 document.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => setQuality(b.dataset.q)));
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !touch) pause(); });
 addEventListener('keydown', (e) => {
+  if (crashing && running) { if (['Escape', 'Space', 'Enter'].includes(e.code)) { e.preventDefault(); endCrash(); } return; }
   if (intro && running) { if (['Escape', 'Space', 'Enter'].includes(e.code)) { e.preventDefault(); endIntro(); } return; }
   if (bigOpen) { if (['KeyM', 'Escape', 'Tab'].includes(e.code)) { e.preventDefault(); closeMap(); } return; }
   if (G.panel.open) { if (['KeyI', 'KeyJ', 'Tab', 'Escape'].includes(e.code)) { e.preventDefault(); G.panel.close(); } return; }
@@ -540,7 +553,7 @@ function updateAction(dt) {
 // ---------- Spieler ----------
 function movePlayer(dt) {
   let f = -stick.y, s = stick.x;
-  if (intro || cut || dead) { f = s = 0; jumpQueued = false; }
+  if (crashing || intro || cut || dead) { f = s = 0; jumpQueued = false; }
   const rd = G.bike.riding; if (rd) jumpQueued = false;
   if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
@@ -654,7 +667,7 @@ function bigDraw() {
   requestAnimationFrame(bigDraw);
 }
 function openMap() {
-  if (!running || bigOpen || intro || cut || dead) return;
+  if (!running || bigOpen || crashing || intro || cut || dead) return;
   bigOpen = true; running = false; keys.clear(); fireHeld = focusHeld = false; holding = null; document.exitPointerLock?.();
   const s = seenSet();
   mapPois = poisNear(p.pos.x, p.pos.z, 2600).filter((q) => s.has(keyOf(Math.floor(q.x / CELL), Math.floor(q.z / CELL)))).map((q) => ({ x: q.x, z: q.z, name: TYPES[q.type].name, vis: save.visited.includes(q.id) }));
@@ -791,8 +804,8 @@ function frame(now) {
       chargeT = 0;
     }
     weapon.charge = chargeT; weapon.aiming = fireHeld || fireQueued || focusHeld;
-    if (intro || cut || dead || G.bike.riding) { fireQueued = false; fireHeld = false; focusHeld = false; chargeT = 0; }
-    if (!save.gun) { if (fireQueued && !intro && !cut && !dead) toast('Du hast keine Waffe — such in der Kapsel'); weapon.holstered = true; fireQueued = false; fireHeld = false; focusHeld = false; chargeT = 0; weapon.charge = 0; weapon.aiming = false; }
+    if (crashing || intro || cut || dead || G.bike.riding) { fireQueued = false; fireHeld = false; focusHeld = false; chargeT = 0; }
+    if (!save.gun) { if (fireQueued && !crashing && !intro && !cut && !dead) toast('Du hast keine Waffe — such in der Kapsel'); weapon.holstered = true; fireQueued = false; fireHeld = false; focusHeld = false; chargeT = 0; weapon.charge = 0; weapon.aiming = false; }
     if (weapon.holstered && fireQueued) weapon.holstered = false;
     else if (!focusHeld && (fireQueued || fireHeld)) weapon.fire(camera, 0);
     fireQueued = false;
@@ -840,8 +853,9 @@ function frame(now) {
   shakeT = Math.max(0, shakeT - dt);
   p.pitch = Math.max(p.pitch, -0.8);
   if (intro) { const t = intro.t, up = smooth(9.4, 12.6, t); camera.rotation.set(lerp(lerp(1.05 + Math.sin(t * 0.5) * 0.05, -0.75 + Math.sin(t * 1.1) * 0.02, smooth(5.6, 7.4, t)), intro.pitch0, up), p.yaw + Math.sin(t * 0.4) * 0.12 * (1 - up), Math.sin(t * 0.7) * 0.1 * (1 - up)); } else if (cut) { camera.rotation.set(cut.pit, p.yaw + cut.yawOff, cut.roll); } else if (dead) { camera.rotation.set(dead.pit, p.yaw, dead.roll); } else camera.rotation.set(p.pitch + weapon.kick * 0.012 + (Math.random() - 0.5) * shakeT * 0.08 * S.shake, p.yaw + (Math.random() - 0.5) * shakeT * 0.08 * S.shake, 0);
+  if (crashing && !crashFx.frame(running ? dt : 0, camera)) endCrash();
   if (window.__cam) { camera.position.copy(window.__cam.p); camera.lookAt(window.__cam.t); }
-  const fov = S.fov - chargeT * 10 + (move > 7.5 ? 6 : 0) + (G.bike.riding ? Math.min(16, G.bike.speed * 0.45) : 0);
+  const fov = crashing ? camera.fov : S.fov - chargeT * 10 + (move > 7.5 ? 6 : 0) + (G.bike.riding ? Math.min(16, G.bike.speed * 0.45) : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 8)); camera.updateProjectionMatrix(); }
 
   { const dy = Math.atan2(Math.sin(p.yaw - hudYaw), Math.cos(p.yaw - hudYaw)), dp = p.pitch - hudPitch; hudYaw = p.yaw; hudPitch = p.pitch;

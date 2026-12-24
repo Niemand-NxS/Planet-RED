@@ -39,5 +39,5 @@ export function buildSite(scene) {
     const x = d * 0.62 + (r(2) - 0.5) * (6 + i * 0.7), z = -8 - d * 0.78 + (r(3) - 0.5) * (6 + i * 0.7);
     colliders.push({ x, z, r: 1.4 + r(4) * 1.4, top: height(x, z) + 0.9 });
   }
-  return { pod: pod.position, colliders };
+  return { pod: pod.position, podObj: pod, colliders };
 }
